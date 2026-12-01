@@ -39,22 +39,7 @@ describe('HomePage', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
-  it('shows a loader while the session is being checked', () => {
-    renderWith();
-    expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
-  });
-
-  it('goes straight to the page for a logged-in user', async () => {
-    renderWith(signedIn);
-    expect(await screen.findByRole('button', { name: /check/i })).toBeInTheDocument();
-  });
-
-  it('goes straight to the page for guests', async () => {
-    renderWith({ authenticated: false });
-    expect(await screen.findByRole('button', { name: /check/i })).toBeInTheDocument();
-  });
-
-  it("searches what's typed and shows heart and follow only on other people's songs", async () => {
+  it("searches what's typed: every song gets a heart, only other people's get follow", async () => {
     const song = {
       description: null,
       genres: [],
@@ -75,12 +60,28 @@ describe('HomePage', () => {
     expect(await screen.findByText('Night owl')).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith('/songs/search?q=night%20owl');
     expect(screen.getByRole('link', { name: 'riya' })).toHaveAttribute('href', '/riya');
-    expect(screen.getAllByRole('button', { name: /like/i })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /like/i })).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: 'Follow' })).toHaveLength(1);
   });
 
-  it('asks guests to log in before searching', () => {
-    renderWith({ authenticated: false }, 'night');
-    expect(screen.getByRole('link', { name: 'Log in' })).toBeInTheDocument();
+  it('without a search it lists the artists you follow, each opening their profile', async () => {
+    jest.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        following: [
+          { name: 'riya', displayName: 'Riya', avatarUrl: 'https://img/riya' },
+          { name: 'amit', displayName: null, avatarUrl: null },
+        ],
+      },
+    });
+    renderWith(signedIn);
+    expect(await screen.findByRole('link', { name: /Riya/ })).toHaveAttribute('href', '/riya');
+    expect(screen.getByRole('link', { name: /amit/ })).toHaveAttribute('href', '/amit');
+    expect(api.get).toHaveBeenCalledWith('/profile/suraj/follows');
+  });
+
+  it('says how to fill the row when you follow nobody', async () => {
+    jest.spyOn(api, 'get').mockResolvedValue({ data: { following: [] } });
+    renderWith(signedIn);
+    expect(await screen.findByText(/Follow artists from search/)).toBeInTheDocument();
   });
 });

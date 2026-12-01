@@ -36,7 +36,7 @@ const UNSUPPORTED =
 
 const SEARCH_LIMIT = 50;
 
-const SONG_SELECT = {
+export const SONG_SELECT = {
   id: true,
   title: true,
   description: true,
@@ -47,9 +47,9 @@ const SONG_SELECT = {
   videoKey: true,
 } as const;
 
-type SongRow = Prisma.SongGetPayload<{ select: typeof SONG_SELECT }>;
+export type SongRow = Prisma.SongGetPayload<{ select: typeof SONG_SELECT }>;
 
-type SongWithUrls = Omit<SongRow, 'musicKey' | 'imageKey' | 'videoKey'> & {
+export type SongWithUrls = Omit<SongRow, 'musicKey' | 'imageKey' | 'videoKey'> & {
   musicUrl: string | null;
   imageUrl: string | null;
   videoUrl: string | null;
@@ -57,7 +57,7 @@ type SongWithUrls = Omit<SongRow, 'musicKey' | 'imageKey' | 'videoKey'> & {
 
 type FoundSong = SongWithUrls & { artist: { id: number; name: string } };
 
-type LikedSong = SongWithUrls & { artist: string };
+type LikedSong = SongWithUrls & { artist: string; addedAt: Date };
 
 // The file's type decides what it is
 const kindOf = (contentType: string) =>
@@ -148,12 +148,8 @@ export class SongsService {
 
   /** Likes the song, or unlikes it if you already do */
   async toggleLike(userId: number, songId: string) {
-    const song = await this.prisma.song.findUnique({
-      where: { id: songId },
-      select: { userId: true },
-    });
+    const song = await this.prisma.song.findUnique({ where: { id: songId }, select: { id: true } });
     if (!song) throw new NotFoundException('Song not found');
-    if (song.userId === userId) throw new BadRequestException("You can't like your own song");
     const { count } = await this.prisma.like.deleteMany({ where: { userId, songId } });
     // skipDuplicates: a double click racing two inserts still ends with one like
     if (!count)
@@ -180,19 +176,23 @@ export class SongsService {
     return { message: 'Song deleted' };
   }
 
-  // Same 10 min cache as findMine; liking or unliking clears it
-  private async findLiked(userId: number) {
+  /** Songs you liked, latest like first. Same 10 min cache as findMine; liking or unliking clears it */
+  async findLiked(userId: number) {
     const cached = await this.redis.get(likedKey(userId)).catch(() => null);
     if (cached) return JSON.parse(cached) as LikedSong[];
     const likes = await this.prisma.like.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
-      select: { song: { select: { ...SONG_SELECT, user: { select: { name: true } } } } },
+      select: {
+        createdAt: true,
+        song: { select: { ...SONG_SELECT, user: { select: { name: true } } } },
+      },
     });
     const data: LikedSong[] = await Promise.all(
-      likes.map(async ({ song: { user, ...song } }) => ({
+      likes.map(async ({ createdAt, song: { user, ...song } }) => ({
         ...(await this.withUrls(song)),
         artist: user.name,
+        addedAt: createdAt,
       })),
     );
     await this.redis.set(likedKey(userId), JSON.stringify(data), 'EX', 600).catch(() => null);
@@ -216,12 +216,8 @@ export class SongsService {
     return data;
   }
 
-  private async withUrls({
-    musicKey,
-    imageKey,
-    videoKey,
-    ...song
-  }: SongRow): Promise<SongWithUrls> {
+  /** Swaps a song's S3 keys for 1 hour urls from the private bucket */
+  async withUrls({ musicKey, imageKey, videoKey, ...song }: SongRow): Promise<SongWithUrls> {
     const sign = (key: string | null) => (key ? this.s3.signedUrl(key) : null);
     const [musicUrl, imageUrl, videoUrl] = await Promise.all([
       sign(musicKey),

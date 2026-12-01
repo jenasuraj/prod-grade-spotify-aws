@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { makeStore } from '../../store';
-import { songPlayed } from '../../store/player/playerSlice';
+import { fetchLikedSongs } from '../../store/library/libraryThunks';
+import { queuePlayed, songPlayed } from '../../store/player/playerSlice';
 import NowPlayingBar from './NowPlayingBar';
 
 // react-router 8 uses import.meta, which Jest can't load in CommonJS mode; Link is all we need
@@ -25,6 +26,13 @@ const song = {
 };
 
 describe('NowPlayingBar', () => {
+  beforeEach(() => {
+    jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
   it('shows nothing until a song is played, then its title, artist and player', async () => {
     const store = makeStore();
     render(
@@ -39,5 +47,68 @@ describe('NowPlayingBar', () => {
     expect(screen.getByRole('button', { name: 'Play Night owl' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Close player' }));
     expect(screen.queryByText('Night owl')).not.toBeInTheDocument();
+  });
+
+  const likedSong = (id: string) => ({ ...song, id, title: `Song ${id}`, addedAt: song.createdAt });
+
+  const renderPlaying = (playing: typeof song) => {
+    const store = makeStore();
+    store.dispatch(fetchLikedSongs.fulfilled(['a', 'b', 'c'].map(likedSong), 'id'));
+    store.dispatch(songPlayed(playing));
+    const view = render(
+      <Provider store={store}>
+        <NowPlayingBar />
+      </Provider>,
+    );
+    return { store, audio: view.container.querySelector('audio')! };
+  };
+
+  it('a liked song gets previous and next, which walk the Liked Songs order and wrap', async () => {
+    const { store } = renderPlaying(likedSong('a'));
+    await userEvent.click(screen.getByRole('button', { name: 'Next song' }));
+    expect(store.getState().player.current?.id).toBe('b');
+    await userEvent.click(screen.getByRole('button', { name: 'Previous song' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Previous song' }));
+    expect(store.getState().player.current?.id).toBe('c');
+  });
+
+  it('a song that is not liked has no previous or next', () => {
+    renderPlaying({ ...song, id: 'other' });
+    expect(screen.queryByRole('button', { name: 'Next song' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Previous song' })).not.toBeInTheDocument();
+  });
+
+  it('a finished liked song moves on, and the playlist stops after the last one', () => {
+    const { store } = renderPlaying(likedSong('b'));
+    // The player remounts for each song, so look the audio element up again each time
+    const ended = () => fireEvent.ended(document.querySelector('audio')!);
+    ended();
+    expect(store.getState().player.current?.id).toBe('c');
+    ended();
+    expect(store.getState().player.current?.id).toBe('c');
+  });
+
+  it('repeat turns on the audio loop for the current song', async () => {
+    const { audio } = renderPlaying({ ...song, id: 'other' });
+    const repeat = screen.getByRole('button', { name: 'Repeat this song' });
+    await userEvent.click(repeat);
+    expect(repeat).toHaveAttribute('aria-pressed', 'true');
+    expect(audio.loop).toBe(true);
+  });
+
+  it('playing from a playlist walks that playlist, not Liked Songs', async () => {
+    const store = makeStore();
+    store.dispatch(fetchLikedSongs.fulfilled(['a', 'b'].map(likedSong), 'id'));
+    const playlist = ['x', 'y', 'z'].map(likedSong);
+    store.dispatch(queuePlayed({ songs: playlist, index: 1 }));
+    render(
+      <Provider store={store}>
+        <NowPlayingBar />
+      </Provider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Next song' }));
+    expect(store.getState().player.current?.id).toBe('z');
+    await userEvent.click(screen.getByRole('button', { name: 'Next song' }));
+    expect(store.getState().player.current?.id).toBe('x');
   });
 });

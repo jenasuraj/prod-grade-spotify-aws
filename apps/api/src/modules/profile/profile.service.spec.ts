@@ -16,6 +16,7 @@ describe('ProfileService follows', () => {
     deleteMany: jest.fn<(args: unknown) => Promise<{ count: number }>>(),
     createMany: jest.fn<(args: unknown) => Promise<{ count: number }>>(),
   };
+  const s3 = { signedUrl: jest.fn<(key: string) => Promise<string>>() };
   const redis = {
     get: jest.fn<(key: string) => Promise<string | null>>(),
     set: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -29,7 +30,7 @@ describe('ProfileService follows', () => {
         ProfileService,
         { provide: PrismaService, useValue: { user: users, follow: follows } },
         { provide: RedisService, useValue: redis },
-        { provide: S3Service, useValue: {} },
+        { provide: S3Service, useValue: s3 },
       ],
     }).compile();
     service = module.get(ProfileService);
@@ -37,6 +38,7 @@ describe('ProfileService follows', () => {
     redis.set.mockResolvedValue('OK');
     redis.del.mockResolvedValue(2);
     users.findUniqueOrThrow.mockResolvedValue({ name: 'me' });
+    s3.signedUrl.mockImplementation((key) => Promise.resolve(`signed-${key}`));
   });
 
   it('follow toggles and clears both cached lists', async () => {
@@ -61,7 +63,11 @@ describe('ProfileService follows', () => {
 
   it('follow stats have both counts and lists, then get cached', async () => {
     users.findUnique.mockResolvedValue({
-      following: [{ following: { name: 'riya', profile: { displayName: 'Riya' } } }],
+      following: [
+        {
+          following: { name: 'riya', profile: { displayName: 'Riya', avatarKey: 'avatars/9.png' } },
+        },
+      ],
       followers: [
         { follower: { name: 'amit', profile: null } },
         { follower: { name: 'riya', profile: { displayName: 'Riya' } } },
@@ -70,10 +76,10 @@ describe('ProfileService follows', () => {
     expect(await service.getFollows('me')).toEqual({
       followingCount: 1,
       followerCount: 2,
-      following: [{ name: 'riya', displayName: 'Riya' }],
+      following: [{ name: 'riya', displayName: 'Riya', avatarUrl: 'signed-avatars/9.png' }],
       followers: [
-        { name: 'amit', displayName: null },
-        { name: 'riya', displayName: 'Riya' },
+        { name: 'amit', displayName: null, avatarUrl: null },
+        { name: 'riya', displayName: 'Riya', avatarUrl: null },
       ],
     });
     expect(redis.set).toHaveBeenCalledWith('profile:me:follows', expect.any(String), 'EX', 600);

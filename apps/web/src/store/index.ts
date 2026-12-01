@@ -2,7 +2,9 @@ import { configureStore } from '@reduxjs/toolkit';
 import { useDispatch, useSelector } from 'react-redux';
 import authReducer from './auth/authSlice';
 import healthReducer from './health/healthSlice';
+import libraryReducer from './library/librarySlice';
 import playerReducer from './player/playerSlice';
+import playlistsReducer from './playlists/playlistsSlice';
 import profileReducer from './profile/profileSlice';
 import searchReducer from './search/searchSlice';
 import songsReducer from './songs/songsSlice';
@@ -12,7 +14,9 @@ export const makeStore = () =>
     reducer: {
       auth: authReducer,
       health: healthReducer,
+      library: libraryReducer,
       player: playerReducer,
+      playlists: playlistsReducer,
       profile: profileReducer,
       search: searchReducer,
       songs: songsReducer,

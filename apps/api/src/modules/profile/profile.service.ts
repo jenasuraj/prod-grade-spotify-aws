@@ -13,16 +13,14 @@ export const AVATAR_TYPES: Record<string, string> = {
   'image/webp': 'webp',
 };
 
-const PERSON_SELECT = { name: true, profile: { select: { displayName: true } } } as const;
+const PERSON_SELECT = {
+  name: true,
+  profile: { select: { displayName: true, avatarKey: true } },
+} as const;
 
 type Person = Prisma.UserGetPayload<{ select: typeof PERSON_SELECT }>;
 
 const followsKey = (name: string) => `profile:${name}:follows`;
-
-const toPerson = ({ name, profile }: Person) => ({
-  name,
-  displayName: profile?.displayName ?? null,
-});
 
 @Injectable()
 export class ProfileService {
@@ -148,13 +146,25 @@ export class ProfileService {
       },
     });
     if (!user) throw new NotFoundException('Profile not found');
-    const following = user.following.map((follow) => toPerson(follow.following));
-    const followers = user.followers.map((follow) => toPerson(follow.follower));
+    const [following, followers] = await Promise.all([
+      Promise.all(user.following.map((follow) => this.toPerson(follow.following))),
+      Promise.all(user.followers.map((follow) => this.toPerson(follow.follower))),
+    ]);
     return {
       followingCount: following.length,
       followerCount: followers.length,
       following,
       followers,
+    };
+  }
+
+  // The avatar url lasts 1h, longer than the 10 min the follows lists are cached
+  private async toPerson({ name, profile }: Person) {
+    const avatarKey = profile?.avatarKey;
+    return {
+      name,
+      displayName: profile?.displayName ?? null,
+      avatarUrl: avatarKey ? await this.s3.signedUrl(avatarKey) : null,
     };
   }
 }

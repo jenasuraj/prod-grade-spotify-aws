@@ -10,17 +10,18 @@ datasource db {
 }
 
 model User {
-  id        Int      @id @default(autoincrement())
-  name      String   @unique // no spaces; also the public profile url: /<name>
-  email     String   @unique
+  id        Int        @id @default(autoincrement())
+  name      String     @unique // no spaces; also the public profile url: /<name>
+  email     String     @unique
   password  String
   profile   Profile?
   songs     Song[]
   likes     Like[]
-  following Follow[] @relation("following")
-  followers Follow[] @relation("followers")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  following Follow[]   @relation("following")
+  followers Follow[]   @relation("followers")
+  playlists Playlist[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
 
   @@map("users")
 }
@@ -41,19 +42,20 @@ model Profile {
 
 // The row is saved when the upload url is handed out, before the file reaches S3
 model Song {
-  id          String   @id @default(uuid())
+  id          String         @id @default(uuid())
   userId      Int
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   title       String
   description String?
-  genres      String[] @default([]) // from the fixed list in upload-song-file.dto.ts
+  genres      String[]       @default([]) // from the fixed list in upload-song-file.dto.ts
   // songs/<userId>/<id>/<music|image|video>. Each key is saved before its file reaches S3
-  musicKey    String   @unique
+  musicKey    String         @unique
   imageKey    String?
   videoKey    String?
   likes       Like[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  playlists   PlaylistSong[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
 
   @@index([userId])
   @@map("songs")
@@ -85,4 +87,33 @@ model Follow {
   @@unique([followerId, followingId])
   @@index([followingId])
   @@map("follows")
+}
+
+model Playlist {
+  id          String         @id @default(uuid())
+  userId      Int
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  songs       PlaylistSong[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([userId])
+  @@map("playlists")
+}
+
+// A song in a playlist; position keeps the order they were added in
+model PlaylistSong {
+  id         Int      @id @default(autoincrement())
+  playlistId String
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  songId     String
+  song       Song     @relation(fields: [songId], references: [id], onDelete: Cascade)
+  position   Int
+  createdAt  DateTime @default(now())
+
+  @@unique([playlistId, songId])
+  @@index([songId])
+  @@map("playlist_songs")
 }

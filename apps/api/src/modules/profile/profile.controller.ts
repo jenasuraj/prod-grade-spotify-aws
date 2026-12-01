@@ -16,6 +16,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
 import { AuthGuard, type AuthUser } from '../auth/auth.guard.js';
+import { PlaylistsService } from '../playlists/playlists.service.js';
 import { SongsService } from '../songs/songs.service.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { AVATAR_TYPES, ProfileService } from './profile.service.js';
@@ -27,6 +28,7 @@ export class ProfileController {
   constructor(
     private readonly profiles: ProfileService,
     private readonly songs: SongsService,
+    private readonly playlists: PlaylistsService,
   ) {}
 
   // Public, anyone can view: /api/profile/suraj
@@ -45,6 +47,12 @@ export class ProfileController {
   @Get(':name/songs')
   songsOf(@Param('name') name: string) {
     return this.songs.findByUser(name);
+  }
+
+  // Public: the playlists they made
+  @Get(':name/playlists')
+  playlistsOf(@Param('name') name: string) {
+    return this.playlists.findByUser(name);
   }
 
   // Toggles: follows the user, or unfollows if you already do

@@ -38,6 +38,22 @@ const ARTWORK = [
   'from-teal-200 via-teal-600 to-slate-900',
 ];
 
+// The Liked Songs playlist always has this artwork
+export const LIKED_ARTWORK = 'bg-linear-to-br from-indigo-600 via-violet-400 to-emerald-100';
+
+const RELATIVE = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+
+// "3 days ago" within the last month, a date after that
+export const timeAgo = (iso: string) => {
+  const days = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
+  if (days < 30) return RELATIVE.format(-days, 'day');
+  return new Date(iso).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
 export const artworkFor = (seed: string) =>
   ARTWORK[[...seed].reduce((sum, char) => sum + char.charCodeAt(0), 0) % ARTWORK.length];
 

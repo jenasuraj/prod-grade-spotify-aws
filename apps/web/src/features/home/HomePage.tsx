@@ -1,23 +1,41 @@
-import { Link } from 'react-router';
-import PageLoader from '../../components/ui/PageLoader';
-import { useAppSelector } from '../../store';
-import HealthPage from '../health/HealthPage';
+import { useEffect } from 'react';
+import ArtistCard from '../../components/profile/ArtistCard';
+import { useAppDispatch, useAppSelector } from '../../store';
+import { fetchFollowing } from '../../store/library/libraryThunks';
+import { APP_NAME } from '../../utils/helpers';
 import SearchResults from '../search/SearchResults';
 
-// Shows search results while there's text in the navbar search field
+// The middle panel of PanelLayout at /: search results while typing, otherwise who you follow
 export default function HomePage() {
-  const status = useAppSelector((s) => s.auth.status);
+  const dispatch = useAppDispatch();
   const q = useAppSelector((s) => s.search.term).trim();
-  if (status === 'loading') return <PageLoader />;
-  if (!q) return <HealthPage />;
-  if (status === 'unauthenticated')
-    return (
-      <p className="py-20 text-center text-zinc-400">
-        <Link to="/login" className="font-semibold text-white underline">
-          Log in
-        </Link>{' '}
-        to search songs.
-      </p>
-    );
-  return <SearchResults q={q} />;
+  const following = useAppSelector((s) => s.library.following);
+  useEffect(() => {
+    void dispatch(fetchFollowing());
+  }, [dispatch]);
+
+  return (
+    <>
+      <title>{APP_NAME}</title>
+      {q ? (
+        <SearchResults q={q} />
+      ) : (
+        <section className="bg-linear-to-b from-indigo-950/60 to-transparent p-6 pt-8">
+          <h2 className="font-display text-2xl font-bold tracking-tight text-white">
+            Artists you follow
+          </h2>
+          {following && !following.length && (
+            <p className="mt-4 text-sm text-neutral-400">
+              Follow artists from search and they show up here.
+            </p>
+          )}
+          <div className="no-scrollbar -mx-3 mt-4 flex overflow-x-auto">
+            {following?.map((person) => (
+              <ArtistCard key={person.name} person={person} />
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
 }

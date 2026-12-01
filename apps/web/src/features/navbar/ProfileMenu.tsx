@@ -1,6 +1,6 @@
 import { CirclePlus, LogIn, LogOut, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { logoutUser } from '../../store/auth/authThunks';
 import { getInitials } from '../../utils/helpers';
@@ -10,6 +10,7 @@ const ITEM =
 
 export default function ProfileMenu() {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const { status, user } = useAppSelector((s) => s.auth);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -27,9 +28,11 @@ export default function ProfileMenu() {
     };
   }, [open]);
   const close = () => setOpen(false);
-  const handleLogout = () => {
+  // Always lands on /login, also from public pages like a profile
+  const handleLogout = async () => {
     close();
-    void dispatch(logoutUser());
+    await dispatch(logoutUser());
+    void navigate('/login', { replace: true });
   };
 
   return (

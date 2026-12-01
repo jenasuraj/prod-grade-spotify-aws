@@ -2,6 +2,7 @@ import { createAsyncThunk } from '@reduxjs/toolkit';
 import { api } from '../../lib/api';
 import type { SearchSong } from '../../types/song';
 import { getErrorMessage } from '../../utils/helpers';
+import { fetchFollowing, fetchLikedSongs } from '../library/libraryThunks';
 import type { RootState } from '../index';
 
 const thunk = createAsyncThunk.withTypes<{
@@ -20,20 +21,27 @@ export const searchSongs = thunk('search/songs', async (q: string, { rejectWithV
 });
 
 // Toggles on the server; the answer says where it landed
-export const likeSong = thunk('search/like', async (id: string, { rejectWithValue }) => {
+export const likeSong = thunk('search/like', async (id: string, { dispatch, rejectWithValue }) => {
   try {
     const { data } = await api.post<{ liked: boolean }>(`/songs/${id}/like`);
+    // Keeps Liked Songs in the sidebar in step
+    void dispatch(fetchLikedSongs());
     return { id, liked: data.liked };
   } catch (err) {
     return rejectWithValue(getErrorMessage(err));
   }
 });
 
-export const followArtist = thunk('search/follow', async (name: string, { rejectWithValue }) => {
-  try {
-    const { data } = await api.post<{ following: boolean }>(`/profile/${name}/follow`);
-    return { name, following: data.following };
-  } catch (err) {
-    return rejectWithValue(getErrorMessage(err));
-  }
-});
+export const followArtist = thunk(
+  'search/follow',
+  async (name: string, { dispatch, rejectWithValue }) => {
+    try {
+      const { data } = await api.post<{ following: boolean }>(`/profile/${name}/follow`);
+      // Keeps the home page's followed artists in step
+      void dispatch(fetchFollowing());
+      return { name, following: data.following };
+    } catch (err) {
+      return rejectWithValue(getErrorMessage(err));
+    }
+  },
+);

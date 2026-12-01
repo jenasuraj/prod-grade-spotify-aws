@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import FollowStats from '../../components/profile/FollowStats';
 import ProfileCard from '../../components/profile/ProfileCard';
+import PlaylistCard from '../../components/playlists/PlaylistCard';
 import ProfileForm from '../../components/profile/ProfileForm';
 import SongList from '../../components/songs/SongList';
 import FormMessage from '../../components/ui/FormMessage';
@@ -13,13 +14,14 @@ import { songPlayed } from '../../store/player/playerSlice';
 import {
   fetchFollows,
   fetchProfile,
+  fetchProfilePlaylists,
   fetchProfileSongs,
   updateProfile,
   uploadAvatar,
 } from '../../store/profile/profileThunks';
 import { APP_NAME, artworkFor, GUTTER } from '../../utils/helpers';
 
-const TABS = ['tracks', 'liked', 'people'];
+const TABS = ['tracks', 'playlists', 'liked', 'people'];
 
 // /:name — anyone can view it; the owner can also edit it and change the picture
 export default function ProfilePage() {
@@ -27,7 +29,9 @@ export default function ProfilePage() {
   const dispatch = useAppDispatch();
   const me = useAppSelector((s) => s.auth.user);
   const playingId = useAppSelector((s) => s.player.current?.id);
-  const { data, follows, songs, loading, saving, error, notice } = useAppSelector((s) => s.profile);
+  const { data, follows, songs, playlists, loading, saving, error, notice } = useAppSelector(
+    (s) => s.profile,
+  );
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState(TABS[0]);
   const isOwner = me?.name === name;
@@ -36,6 +40,7 @@ export default function ProfilePage() {
   const songsLoading = !songs && !error;
   const stats = [
     { label: tracks.length === 1 ? 'track' : 'tracks', value: tracks.length },
+    { label: 'playlists', value: playlists?.length ?? 0 },
     { label: 'liked', value: liked.length },
     { label: 'followers', value: follows?.followerCount ?? 0 },
     { label: 'following', value: follows?.followingCount ?? 0 },
@@ -45,6 +50,7 @@ export default function ProfilePage() {
     void dispatch(fetchProfile(name));
     void dispatch(fetchFollows(name));
     void dispatch(fetchProfileSongs(name));
+    void dispatch(fetchProfilePlaylists(name));
   }, [dispatch, name]);
 
   return (
@@ -143,6 +149,22 @@ export default function ProfilePage() {
                 </Link>
               )}
             />
+          </>
+        )}
+        {tab === 'playlists' && (
+          <>
+            <SectionHeading title="Playlists" subtitle="Open one to play it in the home player." />
+            {playlists?.length ? (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-6">
+                {playlists.map((playlist) => (
+                  <PlaylistCard key={playlist.id} playlist={playlist} />
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500">
+                {playlists ? 'No playlists yet.' : 'Loading playlists…'}
+              </p>
+            )}
           </>
         )}
         {tab === 'people' && (

@@ -1,9 +1,20 @@
-import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import {
+  Pause,
+  Play,
+  Repeat,
+  Repeat1,
+  SkipBack,
+  SkipForward,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { formatTime } from '../../utils/helpers';
 
 const RANGE =
   'h-1 cursor-pointer appearance-none rounded-full bg-transparent [&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:opacity-0 [&::-webkit-slider-thumb]:transition group-hover/player:[&::-webkit-slider-thumb]:opacity-100';
+
+const CONTROL = 'shrink-0 text-slate-400 transition hover:text-white';
 
 const fill = (percent: number) => ({
   background: `linear-gradient(to right, var(--color-lime-300) ${percent}%, rgb(255 255 255 / 0.12) ${percent}%)`,
@@ -14,23 +25,44 @@ interface AudioPlayerProps {
   title: string;
   compact?: boolean; // no volume controls, for narrow cards
   autoPlay?: boolean;
+  loop?: boolean; // repeat this song
+  onLoopToggle?: () => void; // each of these shows its button only when given
+  onPrevious?: () => void;
+  onNext?: () => void;
+  onEnded?: () => void;
 }
 
-export default function AudioPlayer({ src, title, compact, autoPlay }: AudioPlayerProps) {
+export default function AudioPlayer({
+  src,
+  title,
+  compact,
+  autoPlay,
+  loop,
+  onLoopToggle,
+  onPrevious,
+  onNext,
+  onEnded,
+}: AudioPlayerProps) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
   const [unavailable, setUnavailable] = useState(false);
-  // One song at a time: another player starting pauses this one
+  // One song at a time: another audio player starting pauses this one (videos don't count)
   useEffect(() => {
     const handlePlay = (e: Event) => {
-      if (e.target !== audio.current) audio.current?.pause();
+      if (e.target instanceof HTMLAudioElement && e.target !== audio.current)
+        audio.current?.pause();
     };
     document.addEventListener('play', handlePlay, true);
     return () => document.removeEventListener('play', handlePlay, true);
   }, []);
+  // With loop on the browser restarts the song itself and never fires ended
+  const handleEnded = () => {
+    setPlaying(false);
+    onEnded?.();
+  };
   const handleToggle = () => {
     const el = audio.current;
     if (!el) return;
@@ -60,14 +92,20 @@ export default function AudioPlayer({ src, title, compact, autoPlay }: AudioPlay
         ref={audio}
         src={src}
         autoPlay={autoPlay}
+        loop={loop}
         preload="metadata"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
+        onEnded={handleEnded}
         onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
         onError={() => setUnavailable(true)}
       />
+      {onPrevious && (
+        <button type="button" onClick={onPrevious} aria-label="Previous song" className={CONTROL}>
+          <SkipBack className="size-5 fill-current" />
+        </button>
+      )}
       <button
         type="button"
         onClick={handleToggle}
@@ -81,6 +119,11 @@ export default function AudioPlayer({ src, title, compact, autoPlay }: AudioPlay
           <Play className="size-4 translate-x-px fill-current" />
         )}
       </button>
+      {onNext && (
+        <button type="button" onClick={onNext} aria-label="Next song" className={CONTROL}>
+          <SkipForward className="size-5 fill-current" />
+        </button>
+      )}
       {unavailable ? (
         <span className="text-xs text-slate-500">Audio unavailable</span>
       ) : (
@@ -102,6 +145,21 @@ export default function AudioPlayer({ src, title, compact, autoPlay }: AudioPlay
           <span className="w-9 shrink-0 text-[11px] text-slate-500 tabular-nums">
             {formatTime(duration)}
           </span>
+          {onLoopToggle && (
+            <button
+              type="button"
+              onClick={onLoopToggle}
+              aria-label="Repeat this song"
+              aria-pressed={!!loop}
+              className={`${CONTROL} relative ${loop ? 'text-lime-300 hover:text-lime-200' : ''}`}
+            >
+              {/* Off: plain repeat. On: repeat-one in lime with a dot under it, like Spotify */}
+              {loop ? <Repeat1 className="size-5" /> : <Repeat className="size-5" />}
+              {loop && (
+                <span className="absolute -bottom-1.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-lime-300" />
+              )}
+            </button>
+          )}
           {!compact && (
             <>
               <button

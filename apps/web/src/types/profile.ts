@@ -14,6 +14,7 @@ export type UpdateProfilePayload = Partial<ProfileFields>;
 export interface Person {
   name: string;
   displayName: string | null;
+  avatarUrl: string | null;
 }
 
 // GET /api/profile/:name/follows

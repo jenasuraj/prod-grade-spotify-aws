@@ -1,5 +1,6 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { api } from '../../lib/api';
+import type { PlaylistSummary } from '../../types/playlist';
 import type { ProfileSongs } from '../../types/song';
 import type { FollowsResponse, ProfileResponse, UpdateProfilePayload } from '../../types/profile';
 import { getErrorMessage } from '../../utils/helpers';
@@ -36,6 +37,18 @@ export const fetchProfileSongs = thunk(
   async (name: string, { rejectWithValue }) => {
     try {
       const { data } = await api.get<ProfileSongs>(`/profile/${name}/songs`);
+      return data;
+    } catch (err) {
+      return rejectWithValue(getErrorMessage(err));
+    }
+  },
+);
+
+export const fetchProfilePlaylists = thunk(
+  'profile/playlists',
+  async (name: string, { rejectWithValue }) => {
+    try {
+      const { data } = await api.get<PlaylistSummary[]>(`/profile/${name}/playlists`);
       return data;
     } catch (err) {
       return rejectWithValue(getErrorMessage(err));

@@ -37,6 +37,11 @@ export class SongsController {
     return this.songs.findMine(req.user.id);
   }
 
+  @Get('liked')
+  findLiked(@Req() req: AuthRequest) {
+    return this.songs.findLiked(req.user.id);
+  }
+
   @Get('search')
   search(@Req() req: AuthRequest, @Query() { q }: SearchSongsDto) {
     return this.songs.search(req.user.id, q);
