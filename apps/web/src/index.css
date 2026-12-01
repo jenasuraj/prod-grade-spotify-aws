@@ -11,6 +11,14 @@
   --color-ink-700: #1f2733;
 }
 
+/* Still scrolls (wheel, touch, keys); only the bar is hidden */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 body {
   @apply bg-zinc-950 text-zinc-100 antialiased;
 }

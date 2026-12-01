@@ -1,12 +1,23 @@
+import { useEffect } from 'react';
 import { Outlet } from 'react-router';
 import { useSessionCheck } from '../features/auth/useSessionCheck';
 import Navbar from '../features/navbar/Navbar';
 import NowPlayingBar from '../features/player/NowPlayingBar';
-import { useAppSelector } from '../store';
+import { useAppDispatch, useAppSelector } from '../store';
+import { fetchLikedSongs } from '../store/library/libraryThunks';
+import { fetchMyPlaylists } from '../store/playlists/playlistsThunks';
 
 export default function Layout() {
   useSessionCheck();
+  const dispatch = useAppDispatch();
+  const authenticated = useAppSelector((s) => s.auth.status === 'authenticated');
   const playing = useAppSelector((s) => !!s.player.current);
+  // Loaded once per login for the sidebar, the Liked Songs page and the player's next/previous
+  useEffect(() => {
+    if (!authenticated) return;
+    void dispatch(fetchLikedSongs());
+    void dispatch(fetchMyPlaylists());
+  }, [dispatch, authenticated]);
 
   return (
     <>

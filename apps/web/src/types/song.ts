@@ -34,9 +34,13 @@ export interface Song {
 }
 
 // Someone else's song in a profile's liked list
-export interface LikedSong extends Song {
+// A row in a track list: Liked Songs (added = liked) or a playlist (added = put in it)
+export interface TrackSong extends Song {
   artist: string;
+  addedAt: string;
 }
+
+export type LikedSong = TrackSong;
 
 // GET /api/profile/:name/songs
 export interface ProfileSongs {

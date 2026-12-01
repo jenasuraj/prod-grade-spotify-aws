@@ -1,9 +1,11 @@
 import { createSlice, isAnyOf } from '@reduxjs/toolkit';
+import type { PlaylistSummary } from '../../types/playlist';
 import type { FollowsResponse, ProfileResponse } from '../../types/profile';
 import type { ProfileSongs } from '../../types/song';
 import {
   fetchFollows,
   fetchProfile,
+  fetchProfilePlaylists,
   fetchProfileSongs,
   updateProfile,
   uploadAvatar,
@@ -13,6 +15,7 @@ interface ProfileState {
   data: ProfileResponse | null;
   follows: FollowsResponse | null;
   songs: ProfileSongs | null;
+  playlists: PlaylistSummary[] | null;
   loading: boolean; // fetching the page
   saving: boolean; // saving the form or uploading the picture
   error: string;
@@ -23,6 +26,7 @@ const initialState: ProfileState = {
   data: null,
   follows: null,
   songs: null,
+  playlists: null,
   loading: false,
   saving: false,
   error: '',
@@ -39,6 +43,7 @@ const profileSlice = createSlice({
         state.data = null;
         state.follows = null;
         state.songs = null;
+        state.playlists = null;
         state.loading = true;
         state.error = '';
         state.notice = '';
@@ -53,6 +58,9 @@ const profileSlice = createSlice({
       })
       .addCase(fetchFollows.fulfilled, (state, { payload }) => {
         state.follows = payload;
+      })
+      .addCase(fetchProfilePlaylists.fulfilled, (state, { payload }) => {
+        state.playlists = payload;
       })
       .addCase(fetchProfileSongs.fulfilled, (state, { payload }) => {
         state.songs = payload;

@@ -9,6 +9,7 @@ import { S3Module } from './infra/s3/s3.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { RateLimitMiddleware } from './modules/auth/rate-limit.middleware.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { PlaylistsModule } from './modules/playlists/playlists.module.js';
 import { ProfileModule } from './modules/profile/profile.module.js';
 import { SongsModule } from './modules/songs/songs.module.js';
 import { DummyModule } from './modules/dummy/dummy.module.js';
@@ -21,9 +22,10 @@ import { DummyModule } from './modules/dummy/dummy.module.js';
     RedisModule,
     MailModule,
     S3Module,
-    // features: /api/auth, /api/health, /api/profile, /api/songs
+    // features: /api/auth, /api/health, /api/playlists, /api/profile, /api/songs
     AuthModule,
     HealthModule,
+    PlaylistsModule,
     ProfileModule,
     SongsModule,
     DummyModule,

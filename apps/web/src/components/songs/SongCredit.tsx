@@ -7,10 +7,10 @@ interface SongCreditProps {
   liked: boolean;
   following: boolean;
   onLike: () => void;
-  onFollow: () => void;
+  onFollow?: () => void; // no follow button without it, e.g. on your own songs
 }
 
-// Who made someone else's song, with like and follow
+// Who made the song, with like and (for someone else's song) follow
 export default function SongCredit({
   title,
   artist,
@@ -27,14 +27,16 @@ export default function SongCredit({
       >
         {artist}
       </Link>
-      <button
-        type="button"
-        onClick={onFollow}
-        aria-pressed={following}
-        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${following ? 'border-white/15 text-slate-300 hover:border-white/30' : 'border-lime-300/50 text-lime-300 hover:bg-lime-300/10'}`}
-      >
-        {following ? 'Following' : 'Follow'}
-      </button>
+      {onFollow && (
+        <button
+          type="button"
+          onClick={onFollow}
+          aria-pressed={following}
+          className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${following ? 'border-white/15 text-slate-300 hover:border-white/30' : 'border-lime-300/50 text-lime-300 hover:bg-lime-300/10'}`}
+        >
+          {following ? 'Following' : 'Follow'}
+        </button>
+      )}
       <button
         type="button"
         onClick={onLike}

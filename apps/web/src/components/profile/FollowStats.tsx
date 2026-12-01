@@ -22,17 +22,25 @@ const People = ({ label, count, people, emptyText }: PeopleProps) => (
     </p>
     {people.length ? (
       <ul className="mt-5 space-y-1">
-        {people.map(({ name, displayName }) => (
+        {people.map(({ name, displayName, avatarUrl }) => (
           <li key={name}>
             <Link
               to={`/${name}`}
               className="flex items-center gap-3 rounded-2xl p-2 transition hover:bg-white/[0.04]"
             >
-              <span
-                className={`grid size-10 shrink-0 place-items-center rounded-full bg-linear-to-br text-sm font-semibold text-white ${artworkFor(name)}`}
-              >
-                {getInitials(displayName ?? name)}
-              </span>
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt=""
+                  className="size-10 shrink-0 rounded-full object-cover"
+                />
+              ) : (
+                <span
+                  className={`grid size-10 shrink-0 place-items-center rounded-full bg-linear-to-br text-sm font-semibold text-white ${artworkFor(name)}`}
+                >
+                  {getInitials(displayName ?? name)}
+                </span>
+              )}
               <span className="min-w-0">
                 <span className="block truncate font-medium text-white">{displayName ?? name}</span>
                 <span className="block truncate text-xs text-slate-500">@{name}</span>

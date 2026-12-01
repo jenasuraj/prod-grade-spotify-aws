@@ -229,11 +229,11 @@ describe('SongsService', () => {
     expect(likes.createMany).toHaveBeenCalledTimes(1);
   });
 
-  it("can't like your own song or one that doesn't exist", async () => {
+  it('you can like your own song too, but not one that does not exist', async () => {
     songs.findUnique.mockResolvedValueOnce({ userId: 7 }).mockResolvedValueOnce(null);
-    await expect(service.toggleLike(7, ID)).rejects.toThrow(BadRequestException);
+    likes.deleteMany.mockResolvedValue({ count: 0 });
+    expect(await service.toggleLike(7, ID)).toEqual({ liked: true });
     await expect(service.toggleLike(7, ID)).rejects.toThrow(NotFoundException);
-    expect(likes.deleteMany).not.toHaveBeenCalled();
   });
 
   it("a profile's songs: their own plus the ones they liked, credited to each artist", async () => {
@@ -247,12 +247,15 @@ describe('SongsService', () => {
     users.findUnique.mockResolvedValue({ id: 9 });
     songs.findMany.mockResolvedValue([{ ...base, id: 'own', title: 'Mine', musicKey: 'm1' }]);
     (likes.findMany as jest.Mock<(args: unknown) => Promise<unknown>>).mockResolvedValue([
-      { song: { ...base, id: 'fav', title: 'Theirs', musicKey: 'm2', user: { name: 'amit' } } },
+      {
+        createdAt: new Date('2026-11-30'),
+        song: { ...base, id: 'fav', title: 'Theirs', musicKey: 'm2', user: { name: 'amit' } },
+      },
     ]);
     const { songs: own, liked } = await service.findByUser('riya');
     expect(own.map(({ id }) => id)).toEqual(['own']);
     expect(liked).toEqual([
-      expect.objectContaining({ id: 'fav', artist: 'amit', musicUrl: 'https://s3/m2?read' }),
+      expect.objectContaining({ id: 'fav', artist: 'amit', addedAt: new Date('2026-11-30') }),
     ]);
     expect(redis.set).toHaveBeenCalledWith('songs:liked:9', expect.any(String), 'EX', 600);
   });
