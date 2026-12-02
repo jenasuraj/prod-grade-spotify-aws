@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
+import { api } from '../../lib/api';
 import { makeStore } from '../../store';
 import { fetchLikedSongs } from '../../store/library/libraryThunks';
 import { queuePlayed, songPlayed } from '../../store/player/playerSlice';
@@ -110,5 +111,17 @@ describe('NowPlayingBar', () => {
     expect(store.getState().player.current?.id).toBe('z');
     await userEvent.click(screen.getByRole('button', { name: 'Next song' }));
     expect(store.getState().player.current?.id).toBe('x');
+  });
+
+  it('the heart shows whether the song is liked, and likes it from the player', async () => {
+    const post = jest.spyOn(api, 'post').mockResolvedValue({ data: { liked: true } });
+    jest.spyOn(api, 'get').mockResolvedValue({ data: [likedSong('other')] });
+    renderPlaying({ ...song, id: 'other', title: 'Other' });
+    await userEvent.click(screen.getByRole('button', { name: 'Like Other' }));
+    expect(post).toHaveBeenCalledWith('/songs/other/like');
+    expect(await screen.findByRole('button', { name: 'Unlike Other' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 });

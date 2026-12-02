@@ -6,6 +6,7 @@ import { APP_NAME } from '../../utils/helpers';
 import SearchResults from '../search/SearchResults';
 import TopCharts from './TopCharts';
 
+
 // The middle panel of PanelLayout at /: search results while typing, otherwise who you follow and the charts
 export default function HomePage() {
   const dispatch = useAppDispatch();
