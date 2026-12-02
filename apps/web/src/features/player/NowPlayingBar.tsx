@@ -4,12 +4,23 @@ import AudioPlayer from '../../components/songs/AudioPlayer';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { loopToggled, playerClosed, queuePlayed } from '../../store/player/playerSlice';
 import { artworkFor, GUTTER } from '../../utils/helpers';
+import { useListenTracker } from './useListenTracker';
+import { usePlayerStorage } from './usePlayerStorage';
 
 // Fixed to the bottom of every page, so a song keeps playing while you browse
 export default function NowPlayingBar() {
   const dispatch = useAppDispatch();
-  const { current: song, queue, loop } = useAppSelector((s) => s.player);
+  const {
+    current: song,
+    queue,
+    playlistId,
+    loop,
+    startAt,
+    autoPlay,
+  } = useAppSelector((s) => s.player);
   const liked = useAppSelector((s) => s.library.liked);
+  const savePosition = usePlayerStorage();
+  const handleListen = useListenTracker(song?.id, playlistId);
   if (!song) return null;
   // Previous and next walk the playlist it was played from; a song played on its own still
   // gets them if it's in your Liked Songs. Both wrap at the ends
@@ -17,7 +28,13 @@ export default function NowPlayingBar() {
   const index = list.findIndex(({ id }) => id === song.id);
   const inList = index !== -1;
   const playAt = (i: number) =>
-    dispatch(queuePlayed({ songs: list, index: (i + list.length) % list.length }));
+    dispatch(
+      queuePlayed({
+        songs: list,
+        index: (i + list.length) % list.length,
+        playlistId: playlistId ?? undefined,
+      }),
+    );
   // A finished song moves on to the next one; the list stops after the last
   const handleEnded = () => {
     if (inList && index < list.length - 1) playAt(index + 1);
@@ -59,12 +76,15 @@ export default function NowPlayingBar() {
         key={song.id}
         src={song.musicUrl}
         title={song.title}
-        autoPlay
+        autoPlay={autoPlay}
+        startAt={startAt}
+        onSavePosition={savePosition}
         loop={loop}
         onLoopToggle={() => dispatch(loopToggled())}
         onPrevious={inList ? () => playAt(index - 1) : undefined}
         onNext={inList ? () => playAt(index + 1) : undefined}
         onEnded={handleEnded}
+        onListen={handleListen}
       />
       <button
         type="button"

@@ -19,7 +19,9 @@ describe('SongsService', () => {
     update: jest.fn<(args: { data: Record<string, unknown> }) => Promise<unknown>>(),
     findMany: jest.fn<(args: unknown) => Promise<unknown[]>>(),
     delete: jest.fn<(args: unknown) => Promise<unknown>>(),
+    updateMany: jest.fn<(args: unknown) => Promise<{ count: number }>>(),
   };
+  const playlists = { updateMany: jest.fn<(args: unknown) => Promise<{ count: number }>>() };
   const likes = {
     findMany: jest.fn<(args: unknown) => Promise<{ songId: string }[]>>(),
     deleteMany: jest.fn<(args: unknown) => Promise<{ count: number }>>(),
@@ -45,7 +47,7 @@ describe('SongsService', () => {
         SongsService,
         {
           provide: PrismaService,
-          useValue: { song: songs, like: likes, follow: follows, user: users },
+          useValue: { song: songs, like: likes, follow: follows, user: users, playlist: playlists },
         },
         { provide: RedisService, useValue: redis },
         { provide: S3Service, useValue: s3 },
@@ -265,5 +267,49 @@ describe('SongsService', () => {
     likes.deleteMany.mockResolvedValue({ count: 0 });
     await service.toggleLike(7, ID);
     expect(redis.del).toHaveBeenCalledWith('songs:liked:7');
+  });
+
+  it('one song comes back with fresh urls and its artist, or a 404', async () => {
+    (songs.findUnique as jest.Mock<(args: unknown) => Promise<unknown>>)
+      .mockResolvedValueOnce({
+        id: ID,
+        title: 'Runaway',
+        description: null,
+        genres: [],
+        createdAt: new Date(),
+        musicKey: 'm',
+        imageKey: null,
+        videoKey: null,
+        user: { name: 'aurora' },
+      })
+      .mockResolvedValueOnce(null);
+    expect(await service.findOne(ID)).toMatchObject({
+      id: ID,
+      artist: 'aurora',
+      musicUrl: 'https://s3/m?read',
+      imageUrl: null,
+    });
+    await expect(service.findOne(ID)).rejects.toThrow(NotFoundException);
+  });
+
+  it('a listen adds its seconds to the song, and to the playlist only if the song is in it', async () => {
+    songs.updateMany.mockResolvedValue({ count: 1 });
+    const playlistId = '1b2c3d4e-6a3b-4c1e-9f2a-7f6c2d0e5f60';
+    expect(await service.recordListen(ID, { seconds: 60, playlistId })).toEqual({
+      message: 'Listen recorded',
+    });
+    const data = { listenSeconds: { increment: 60 } };
+    expect(songs.updateMany).toHaveBeenCalledWith({ where: { id: ID }, data });
+    expect(playlists.updateMany).toHaveBeenCalledWith({
+      where: { id: playlistId, songs: { some: { songId: ID } } },
+      data,
+    });
+  });
+
+  it('a listen outside a playlist only counts for the song, and an unknown song 404s', async () => {
+    songs.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+    await service.recordListen(ID, { seconds: 40 });
+    expect(playlists.updateMany).not.toHaveBeenCalled();
+    await expect(service.recordListen(ID, { seconds: 40 })).rejects.toThrow(NotFoundException);
   });
 });

@@ -16,6 +16,15 @@ export const formatTime = (seconds: number) => {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 };
 
+const COMPACT = new Intl.NumberFormat(undefined, { notation: 'compact' });
+
+// Listening time as whole minutes: "12 min", "1.2K min"
+export const formatMinutes = (seconds: number) => `${COMPACT.format(Math.floor(seconds / 60))} min`;
+
+// "1 song", "3 songs"
+export const countOf = (count: number, noun: string) =>
+  `${count} ${count === 1 ? noun : `${noun}s`}`;
+
 export const getInitials = (name: string) =>
   name
     .split(' ')

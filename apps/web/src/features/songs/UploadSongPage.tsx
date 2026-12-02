@@ -32,6 +32,7 @@ const GENRES = [
   'Lo-fi',
   'Indie',
   'Folk',
+  'Peace',
 ];
 
 // Same rules as the api, so a wrong file is caught before anything is sent
@@ -39,7 +40,7 @@ const FILES: Record<SongFileKind, { accept: string; maxSize: number }> = {
   music: {
     accept:
       'audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav,audio/flac,audio/x-flac,audio/ogg',
-    maxSize: 50 * MB,
+    maxSize: 200 * MB,
   },
   image: { accept: 'image/jpeg,image/png,image/webp', maxSize: 5 * MB },
   video: { accept: 'video/mp4,video/webm', maxSize: 200 * MB },

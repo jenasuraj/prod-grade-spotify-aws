@@ -4,6 +4,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
 import { S3Service } from '../../infra/s3/s3.service.js';
+import { RecordListenDto } from './dto/record-listen.dto.js';
 import { UploadSongFileDto } from './dto/upload-song-file.dto.js';
 
 const MB = 1024 * 1024;
@@ -13,7 +14,7 @@ type SongFile = 'music' | 'image' | 'video';
 const FILE_RULES: Record<SongFile, { label: string; maxSize: number; types: string[] }> = {
   music: {
     label: 'Music',
-    maxSize: 50 * MB,
+    maxSize: 200 * MB,
     types: [
       'audio/mpeg',
       'audio/mp4',
@@ -158,6 +159,20 @@ export class SongsService {
     return { liked: !count };
   }
 
+  /** Adds listening time to the song, and to the playlist it was played from if it's in it */
+  async recordListen(songId: string, { seconds, playlistId }: RecordListenDto) {
+    // increment runs in Postgres, so two listeners saving at once can't overwrite each other
+    const listen = { listenSeconds: { increment: seconds } };
+    const { count } = await this.prisma.song.updateMany({ where: { id: songId }, data: listen });
+    if (!count) throw new NotFoundException('Song not found');
+    if (playlistId)
+      await this.prisma.playlist.updateMany({
+        where: { id: playlistId, songs: { some: { songId } } },
+        data: listen,
+      });
+    return { message: 'Listen recorded' };
+  }
+
   /** Deletes the song, then its files. Db first: a failed S3 call only leaves unseen files, never a broken song */
   async remove(userId: number, id: string) {
     const song = await this.prisma.song.findFirst({
@@ -174,6 +189,17 @@ export class SongsService {
         this.logger.warn(`Song ${id} deleted, files left in S3: ${err.message}`),
       );
     return { message: 'Song deleted' };
+  }
+
+  /** One song with fresh play urls, e.g. to resume it after a reload when the old urls expired */
+  async findOne(id: string) {
+    const song = await this.prisma.song.findUnique({
+      where: { id },
+      select: { ...SONG_SELECT, user: { select: { name: true } } },
+    });
+    if (!song) throw new NotFoundException('Song not found');
+    const { user, ...rest } = song;
+    return { ...(await this.withUrls(rest)), artist: user.name };
   }
 
   /** Songs you liked, latest like first. Same 10 min cache as findMine; liking or unliking clears it */

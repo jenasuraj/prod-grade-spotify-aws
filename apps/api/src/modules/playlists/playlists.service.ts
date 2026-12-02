@@ -1,12 +1,23 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { inOrder } from '../../lib/in-order.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
 import { S3Service } from '../../infra/s3/s3.service.js';
 import { SONG_SELECT, SongsService, type SongWithUrls } from '../songs/songs.service.js';
+import { AddPlaylistSongsDto } from './dto/add-playlist-songs.dto.js';
 import { CreatePlaylistDto } from './dto/create-playlist.dto.js';
 
 const SONGS_MISSING = 'Some of these songs no longer exist';
+
+const NOT_YOURS = 'You can only add songs to your own playlists';
+
+const SEARCH_LIMIT = 20;
 
 // The cover is a collage of the first 4 songs' artwork
 const COVER_COUNT = 4;
@@ -53,8 +64,7 @@ export class PlaylistsService {
   ) {}
 
   async create(userId: number, { name, description, songIds }: CreatePlaylistDto) {
-    const found = await this.prisma.song.count({ where: { id: { in: songIds } } });
-    if (found !== songIds.length) throw new BadRequestException(SONGS_MISSING);
+    await this.assertSongsExist(songIds);
     const { id } = await this.prisma.playlist.create({
       data: {
         userId,
@@ -65,7 +75,41 @@ export class PlaylistsService {
       select: { id: true },
     });
     await this.redis.del(mineKey(userId)).catch(() => null);
-    return this.findOne(id);
+    return this.findOne(id, userId);
+  }
+
+  /** Adds songs to the end of your playlist; songs already in it stay where they are */
+  async addSongs(userId: number, id: string, { songIds }: AddPlaylistSongsDto) {
+    const playlist = await this.prisma.playlist.findUnique({
+      where: { id },
+      select: { userId: true },
+    });
+    if (!playlist) throw new NotFoundException('Playlist not found');
+    if (playlist.userId !== userId) throw new ForbiddenException(NOT_YOURS);
+    await this.assertSongsExist(songIds);
+    const { _max } = await this.prisma.playlistSong.aggregate({
+      where: { playlistId: id },
+      _max: { position: true },
+    });
+    const start = (_max.position ?? -1) + 1;
+    await this.prisma.playlistSong.createMany({
+      data: songIds.map((songId, i) => ({ playlistId: id, songId, position: start + i })),
+      skipDuplicates: true,
+    });
+    // The cached playlist and your list (its song count and cover) are both out of date
+    await this.redis.del(playlistKey(id), mineKey(userId)).catch(() => null);
+    return this.findOne(id, userId);
+  }
+
+  /** Playlists with songs whose name contains q, newest first */
+  async search(q: string) {
+    const playlists = await this.prisma.playlist.findMany({
+      where: { name: { contains: q, mode: 'insensitive' }, songs: { some: {} } },
+      orderBy: { createdAt: 'desc' },
+      take: SEARCH_LIMIT,
+      select: SUMMARY_SELECT,
+    });
+    return Promise.all(playlists.map((playlist) => this.toSummary(playlist)));
   }
 
   /** Your playlists, newest first, each with its song count and cover */
@@ -87,8 +131,43 @@ export class PlaylistsService {
     return this.findMine(user.id);
   }
 
-  /** One playlist with all its songs in order, each with play urls */
-  findOne(id: string) {
+  /** One playlist with all its songs in order, each with play urls, and whether you liked it */
+  async findOne(id: string, userId: number) {
+    const [playlist, like] = await Promise.all([
+      this.findDetail(id),
+      this.prisma.playlistLike.findUnique({
+        where: { userId_playlistId: { userId, playlistId: id } },
+        select: { id: true },
+      }),
+    ]);
+    return { ...playlist, liked: !!like };
+  }
+
+  /** Likes the playlist, or unlikes it if you already do */
+  async toggleLike(userId: number, playlistId: string) {
+    const playlist = await this.prisma.playlist.findUnique({
+      where: { id: playlistId },
+      select: { id: true },
+    });
+    if (!playlist) throw new NotFoundException('Playlist not found');
+    const pair = { userId, playlistId };
+    const { count } = await this.prisma.playlistLike.deleteMany({ where: pair });
+    // skipDuplicates: a double click racing two inserts still ends with one like
+    if (!count) await this.prisma.playlistLike.createMany({ data: pair, skipDuplicates: true });
+    return { liked: !count };
+  }
+
+  /** Playlist cards in the order of ids, e.g. a chart's ranking; ids that no longer exist are skipped */
+  async findSummaries(ids: string[]) {
+    const playlists = await this.prisma.playlist.findMany({
+      where: { id: { in: ids } },
+      select: SUMMARY_SELECT,
+    });
+    return Promise.all(inOrder(ids, playlists).map((playlist) => this.toSummary(playlist)));
+  }
+
+  // The same for everyone, so it's cached once per playlist; your like is added on top
+  private findDetail(id: string) {
     return this.cached<PlaylistDetail>(playlistKey(id), async () => {
       const playlist = await this.prisma.playlist.findUnique({
         where: { id },
@@ -119,6 +198,11 @@ export class PlaylistsService {
       const covers = tracks.slice(0, COVER_COUNT).map(({ id, imageUrl }) => ({ id, imageUrl }));
       return { ...details, owner: user.name, songCount: tracks.length, covers, songs: tracks };
     });
+  }
+
+  private async assertSongsExist(songIds: string[]) {
+    const found = await this.prisma.song.count({ where: { id: { in: songIds } } });
+    if (found !== songIds.length) throw new BadRequestException(SONGS_MISSING);
   }
 
   private async toSummary({

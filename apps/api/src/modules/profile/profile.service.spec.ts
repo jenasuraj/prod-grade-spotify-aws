@@ -11,6 +11,7 @@ describe('ProfileService follows', () => {
   const users = {
     findUnique: jest.fn<(args: unknown) => Promise<unknown>>(),
     findUniqueOrThrow: jest.fn<(args: unknown) => Promise<{ name: string }>>(),
+    findMany: jest.fn<(args: unknown) => Promise<unknown[]>>(),
   };
   const follows = {
     deleteMany: jest.fn<(args: unknown) => Promise<{ count: number }>>(),
@@ -83,5 +84,22 @@ describe('ProfileService follows', () => {
       ],
     });
     expect(redis.set).toHaveBeenCalledWith('profile:me:follows', expect.any(String), 'EX', 600);
+  });
+
+  it('finds people by name or display name, most followed first, with signed avatars', async () => {
+    users.findMany.mockResolvedValue([
+      { name: 'riya', profile: { displayName: 'Riya', avatarKey: 'av' }, _count: { followers: 4 } },
+    ]);
+    s3.signedUrl.mockResolvedValue('signed-av');
+    expect(await service.search('ri')).toEqual([
+      { name: 'riya', displayName: 'Riya', avatarUrl: 'signed-av', followers: 4 },
+    ]);
+    const contains = { contains: 'ri', mode: 'insensitive' };
+    expect(users.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { OR: [{ name: contains }, { profile: { displayName: contains } }] },
+        orderBy: { followers: { _count: 'desc' } },
+      }),
+    );
   });
 });

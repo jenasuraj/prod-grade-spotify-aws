@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { useDispatch, useSelector } from 'react-redux';
 import authReducer from './auth/authSlice';
+import chartsReducer from './charts/chartsSlice';
 import healthReducer from './health/healthSlice';
 import libraryReducer from './library/librarySlice';
 import playerReducer from './player/playerSlice';
@@ -13,6 +14,7 @@ export const makeStore = () =>
   configureStore({
     reducer: {
       auth: authReducer,
+      charts: chartsReducer,
       health: healthReducer,
       library: libraryReducer,
       player: playerReducer,

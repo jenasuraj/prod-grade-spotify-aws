@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { FaSearch } from 'react-icons/fa';
 import { useNavigate } from 'react-router';
 import PlaylistCover from '../../components/playlists/PlaylistCover';
@@ -6,31 +6,22 @@ import SongPickRow from '../../components/playlists/SongPickRow';
 import FormMessage from '../../components/ui/FormMessage';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { createPlaylist } from '../../store/playlists/playlistsThunks';
-import { searchSongs } from '../../store/search/searchThunks';
 import type { NowPlaying } from '../../types/song';
 import { APP_NAME } from '../../utils/helpers';
-
-// Searches only once typing stops for this long, so each keystroke doesn't hit the api
-const TYPING_DELAY = 500;
+import { useSongSearch } from './useSongSearch';
 
 // /playlist/new: name it, then add songs from search or your Liked Songs
 export default function CreatePlaylistPage() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const liked = useAppSelector((s) => s.library.liked);
-  const results = useAppSelector((s) => s.search.results);
   const { creating, error } = useAppSelector((s) => s.playlists);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<NowPlaying[]>([]);
-  const needle = query.trim();
+  const results = useSongSearch(query);
   const pickedIds = new Set(picked.map(({ id }) => id));
-  useEffect(() => {
-    if (!needle) return;
-    const timer = setTimeout(() => void dispatch(searchSongs(needle)), TYPING_DELAY);
-    return () => clearTimeout(timer);
-  }, [dispatch, needle]);
   const handleToggle = (song: NowPlaying) =>
     setPicked(
       pickedIds.has(song.id) ? picked.filter(({ id }) => id !== song.id) : [...picked, song],
@@ -124,7 +115,7 @@ export default function CreatePlaylistPage() {
               className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-neutral-500 focus:outline-none"
             />
           </label>
-          {needle && <div className="mt-3">{renderRows(results)}</div>}
+          {results.length > 0 && <div className="mt-3">{renderRows(results)}</div>}
         </section>
 
         <section>
