@@ -1,4 +1,4 @@
-import { LoaderCircle } from 'lucide-react';
+import { Heart, LoaderCircle } from 'lucide-react';
 import { useEffect } from 'react';
 import { FaPlay } from 'react-icons/fa';
 import { Link, useParams } from 'react-router';
@@ -7,8 +7,9 @@ import TrackTable from '../../components/songs/TrackTable';
 import FormMessage from '../../components/ui/FormMessage';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { queuePlayed } from '../../store/player/playerSlice';
-import { fetchPlaylist } from '../../store/playlists/playlistsThunks';
+import { fetchPlaylist, likePlaylist } from '../../store/playlists/playlistsThunks';
 import { APP_NAME, artworkFor, getInitials } from '../../utils/helpers';
+import AddSongsPanel from './AddSongsPanel';
 
 // /playlist/:id in the middle panel; playing from here gives the player previous/next in this order
 export default function PlaylistPage() {
@@ -16,6 +17,7 @@ export default function PlaylistPage() {
   const dispatch = useAppDispatch();
   const { current: playlist, loading, error } = useAppSelector((s) => s.playlists);
   const playingId = useAppSelector((s) => s.player.current?.id);
+  const me = useAppSelector((s) => s.auth.user?.name);
   useEffect(() => {
     void dispatch(fetchPlaylist(id));
   }, [dispatch, id]);
@@ -31,8 +33,9 @@ export default function PlaylistPage() {
         <FormMessage message={error} />
       </div>
     );
-  const { songs, name, description, owner, songCount, covers } = playlist;
-  const handlePlay = (index: number) => dispatch(queuePlayed({ songs, index }));
+  const { songs, name, description, owner, songCount, covers, liked } = playlist;
+  const handlePlay = (index: number) =>
+    dispatch(queuePlayed({ songs, index, playlistId: playlist.id }));
 
   return (
     <div className="relative isolate min-h-full">
@@ -73,7 +76,7 @@ export default function PlaylistPage() {
       </header>
 
       <div className="px-2 pb-8 sm:px-4">
-        <div className="px-2 py-6">
+        <div className="flex items-center gap-6 px-2 py-6">
           <button
             type="button"
             onClick={() => handlePlay(0)}
@@ -83,12 +86,23 @@ export default function PlaylistPage() {
           >
             <FaPlay className="size-5 translate-x-0.5" />
           </button>
+          <button
+            type="button"
+            onClick={() => void dispatch(likePlaylist(playlist.id))}
+            aria-pressed={liked}
+            aria-label={`${liked ? 'Unlike' : 'Like'} ${name}`}
+            className="text-neutral-400 transition hover:scale-105 hover:text-white"
+          >
+            <Heart className={`size-8 ${liked ? 'fill-lime-300 text-lime-300' : ''}`} />
+          </button>
         </div>
         {songs.length ? (
           <TrackTable songs={songs} playingId={playingId} onPlay={handlePlay} />
         ) : (
           <p className="py-16 text-center text-sm text-neutral-400">This playlist is empty.</p>
         )}
+        {/* Only the owner can add songs; the server refuses anyone else too */}
+        {owner === me && <AddSongsPanel playlist={playlist} />}
       </div>
     </div>
   );

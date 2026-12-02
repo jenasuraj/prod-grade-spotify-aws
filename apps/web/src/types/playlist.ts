@@ -20,10 +20,16 @@ export interface PlaylistSummary {
 // GET /api/playlists/:id
 export interface Playlist extends PlaylistSummary {
   songs: TrackSong[];
+  liked: boolean;
 }
 
 export interface CreatePlaylistPayload {
   name: string;
   description: string;
+  songIds: string[];
+}
+
+export interface AddPlaylistSongsPayload {
+  id: string;
   songIds: string[];
 }

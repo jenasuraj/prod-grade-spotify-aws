@@ -2,7 +2,13 @@ import { createSlice, isAnyOf } from '@reduxjs/toolkit';
 import type { Playlist, PlaylistSummary } from '../../types/playlist';
 import { sessionExpired } from '../auth/authSlice';
 import { logoutUser } from '../auth/authThunks';
-import { createPlaylist, fetchMyPlaylists, fetchPlaylist } from './playlistsThunks';
+import {
+  addPlaylistSongs,
+  createPlaylist,
+  fetchMyPlaylists,
+  fetchPlaylist,
+  likePlaylist,
+} from './playlistsThunks';
 
 interface PlaylistsState {
   mine: PlaylistSummary[];
@@ -40,6 +46,18 @@ const playlistsSlice = createSlice({
       })
       .addCase(fetchPlaylist.rejected, (state, { payload }) => {
         state.loading = false;
+        state.error = payload ?? 'Something went wrong';
+      })
+      .addCase(likePlaylist.fulfilled, (state, { payload }) => {
+        if (state.current?.id === payload.id) state.current.liked = payload.liked;
+      })
+      .addCase(addPlaylistSongs.pending, (state) => {
+        state.error = '';
+      })
+      .addCase(addPlaylistSongs.fulfilled, (state, { payload }) => {
+        if (state.current?.id === payload.id) state.current = payload;
+      })
+      .addCase(addPlaylistSongs.rejected, (state, { payload }) => {
         state.error = payload ?? 'Something went wrong';
       })
       .addCase(createPlaylist.pending, (state) => {

@@ -1,5 +1,6 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { api } from '../../lib/api';
+import type { SearchResponse } from '../../types/search';
 import type { SearchSong } from '../../types/song';
 import { getErrorMessage } from '../../utils/helpers';
 import { fetchFollowing, fetchLikedSongs } from '../library/libraryThunks';
@@ -11,6 +12,17 @@ const thunk = createAsyncThunk.withTypes<{
 }>();
 
 // encodeURIComponent sends spaces as %20 (axios params would send them as +)
+// The navbar search: songs, artists and playlists at once
+export const searchAll = thunk('search/all', async (q: string, { rejectWithValue }) => {
+  try {
+    const { data } = await api.get<SearchResponse>(`/search?q=${encodeURIComponent(q)}`);
+    return data;
+  } catch (err) {
+    return rejectWithValue(getErrorMessage(err));
+  }
+});
+
+// Songs only, for picking songs to put in a playlist
 export const searchSongs = thunk('search/songs', async (q: string, { rejectWithValue }) => {
   try {
     const { data } = await api.get<SearchSong[]>(`/songs/search?q=${encodeURIComponent(q)}`);

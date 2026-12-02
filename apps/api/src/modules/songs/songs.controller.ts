@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthGuard, type AuthUser } from '../auth/auth.guard.js';
+import { RecordListenDto } from './dto/record-listen.dto.js';
 import { SearchSongsDto } from './dto/search-songs.dto.js';
 import { UploadSongFileDto } from './dto/upload-song-file.dto.js';
 import { SongsService } from './songs.service.js';
@@ -47,11 +48,23 @@ export class SongsController {
     return this.songs.search(req.user.id, q);
   }
 
+  @Get(':id')
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.songs.findOne(id);
+  }
+
   // Toggles: likes the song, or unlikes it if you already do
   @Post(':id/like')
   @HttpCode(HttpStatus.OK)
   like(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.songs.toggleLike(req.user.id, id);
+  }
+
+  // The player sends the seconds it played, a minute at a time
+  @Post(':id/listen')
+  @HttpCode(HttpStatus.OK)
+  listen(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RecordListenDto) {
+    return this.songs.recordListen(id, dto);
   }
 
   // Removes the song and its music, image and video from storage

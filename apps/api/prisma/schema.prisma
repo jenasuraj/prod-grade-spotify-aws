@@ -10,18 +10,19 @@ datasource db {
 }
 
 model User {
-  id        Int        @id @default(autoincrement())
-  name      String     @unique // no spaces; also the public profile url: /<name>
-  email     String     @unique
-  password  String
-  profile   Profile?
-  songs     Song[]
-  likes     Like[]
-  following Follow[]   @relation("following")
-  followers Follow[]   @relation("followers")
-  playlists Playlist[]
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  id            Int            @id @default(autoincrement())
+  name          String         @unique // no spaces; also the public profile url: /<name>
+  email         String         @unique
+  password      String
+  profile       Profile?
+  songs         Song[]
+  likes         Like[]
+  following     Follow[]       @relation("following")
+  followers     Follow[]       @relation("followers")
+  playlists     Playlist[]
+  playlistLikes PlaylistLike[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   @@map("users")
 }
@@ -42,20 +43,22 @@ model Profile {
 
 // The row is saved when the upload url is handed out, before the file reaches S3
 model Song {
-  id          String         @id @default(uuid())
-  userId      Int
-  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title       String
-  description String?
-  genres      String[]       @default([]) // from the fixed list in upload-song-file.dto.ts
+  id            String         @id @default(uuid())
+  userId        Int
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  description   String?
+  genres        String[]       @default([]) // from the fixed list in upload-song-file.dto.ts
   // songs/<userId>/<id>/<music|image|video>. Each key is saved before its file reaches S3
-  musicKey    String         @unique
-  imageKey    String?
-  videoKey    String?
-  likes       Like[]
-  playlists   PlaylistSong[]
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  musicKey      String         @unique
+  imageKey      String?
+  videoKey      String?
+  likes         Like[]
+  playlists     PlaylistSong[]
+  // Total seconds everyone has played it, sent by the player a minute at a time
+  listenSeconds Int            @default(0)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   @@index([userId])
   @@map("songs")
@@ -90,14 +93,17 @@ model Follow {
 }
 
 model Playlist {
-  id          String         @id @default(uuid())
-  userId      Int
-  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name        String
-  description String?
-  songs       PlaylistSong[]
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  id            String         @id @default(uuid())
+  userId        Int
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  description   String?
+  songs         PlaylistSong[]
+  likes         PlaylistLike[]
+  // Seconds played from this playlist; a song played elsewhere doesn't count here
+  listenSeconds Int            @default(0)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   @@index([userId])
   @@map("playlists")
@@ -116,4 +122,18 @@ model PlaylistSong {
   @@unique([playlistId, songId])
   @@index([songId])
   @@map("playlist_songs")
+}
+
+// One row per user per liked playlist
+model PlaylistLike {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  playlistId String
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, playlistId])
+  @@index([playlistId])
+  @@map("playlist_likes")
 }

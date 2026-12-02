@@ -25,11 +25,14 @@ interface AudioPlayerProps {
   title: string;
   compact?: boolean; // no volume controls, for narrow cards
   autoPlay?: boolean;
+  startAt?: number; // seconds, to resume where you left off
+  onSavePosition?: (seconds: number) => void; // on pause, every few seconds and on leaving the page
   loop?: boolean; // repeat this song
   onLoopToggle?: () => void; // each of these shows its button only when given
   onPrevious?: () => void;
   onNext?: () => void;
   onEnded?: () => void;
+  onListen?: (seconds: number) => void; // each bit of time actually played, for listening stats
 }
 
 export default function AudioPlayer({
@@ -37,11 +40,14 @@ export default function AudioPlayer({
   title,
   compact,
   autoPlay,
+  startAt = 0,
+  onSavePosition,
   loop,
   onLoopToggle,
   onPrevious,
   onNext,
   onEnded,
+  onListen,
 }: AudioPlayerProps) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -49,6 +55,8 @@ export default function AudioPlayer({
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
   const [unavailable, setUnavailable] = useState(false);
+  const lastSaved = useRef(startAt);
+  const lastTime = useRef(startAt);
   // One song at a time: another audio player starting pauses this one (videos don't count)
   useEffect(() => {
     const handlePlay = (e: Event) => {
@@ -58,6 +66,36 @@ export default function AudioPlayer({
     document.addEventListener('play', handlePlay, true);
     return () => document.removeEventListener('play', handlePlay, true);
   }, []);
+  // Closing or reloading the tab fires pagehide; it's the last chance to save the position
+  useEffect(() => {
+    if (!onSavePosition) return;
+    const handlePageHide = () => onSavePosition(audio.current?.currentTime ?? 0);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => window.removeEventListener('pagehide', handlePageHide);
+  }, [onSavePosition]);
+  const save = (seconds: number) => {
+    lastSaved.current = seconds;
+    onSavePosition?.(seconds);
+  };
+  // Saved every 5s too, so a crashed or killed tab loses at most that much.
+  // Only small forward steps count as listening: a seek or a loop back to 0 jumps further
+  const handleTimeUpdate = (seconds: number) => {
+    const played = seconds - lastTime.current;
+    lastTime.current = seconds;
+    if (played > 0 && played < 2) onListen?.(played);
+    setCurrent(seconds);
+    if (Math.abs(seconds - lastSaved.current) >= 5) save(seconds);
+  };
+  const handleLoaded = (el: HTMLAudioElement) => {
+    setDuration(el.duration);
+    if (!startAt) return;
+    el.currentTime = startAt;
+    setCurrent(startAt);
+  };
+  const handlePause = (el: HTMLAudioElement) => {
+    setPlaying(false);
+    save(el.currentTime);
+  };
   // With loop on the browser restarts the song itself and never fires ended
   const handleEnded = () => {
     setPlaying(false);
@@ -95,10 +133,10 @@ export default function AudioPlayer({
         loop={loop}
         preload="metadata"
         onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
+        onPause={(e) => handlePause(e.currentTarget)}
         onEnded={handleEnded}
-        onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
-        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onTimeUpdate={(e) => handleTimeUpdate(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => handleLoaded(e.currentTarget)}
         onError={() => setUnavailable(true)}
       />
       {onPrevious && (

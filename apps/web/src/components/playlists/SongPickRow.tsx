@@ -5,8 +5,13 @@ import { artworkFor } from '../../utils/helpers';
 interface SongPickRowProps {
   song: NowPlaying;
   picked: boolean;
-  onToggle: () => void;
+  onToggle?: () => void; // without it a picked song can't be taken out, e.g. one already saved
 }
+
+const labelFor = (title: string, picked: boolean, canRemove: boolean) => {
+  if (!picked) return `Add ${title}`;
+  return canRemove ? `Remove ${title}` : `${title} is added`;
+};
 
 // A song you can add to (or take out of) the playlist being made
 export default function SongPickRow({ song, picked, onToggle }: SongPickRowProps) {
@@ -27,8 +32,9 @@ export default function SongPickRow({ song, picked, onToggle }: SongPickRowProps
         type="button"
         onClick={onToggle}
         aria-pressed={picked}
-        aria-label={picked ? `Remove ${song.title}` : `Add ${song.title}`}
-        className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${picked ? 'border-lime-300 bg-lime-300 text-ink-950 hover:bg-lime-200' : 'border-white/25 text-white hover:border-white'}`}
+        disabled={!onToggle}
+        aria-label={labelFor(song.title, picked, !!onToggle)}
+        className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${picked ? 'border-lime-300 bg-lime-300 text-ink-950 hover:bg-lime-200 disabled:hover:bg-lime-300' : 'border-white/25 text-white hover:border-white'}`}
       >
         {picked ? <FaCheck className="size-3" /> : <FaPlus className="size-3" />}
         {picked ? 'Added' : 'Add'}

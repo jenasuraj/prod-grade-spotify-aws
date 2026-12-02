@@ -4,10 +4,14 @@ import { artworkFor, getInitials } from '../../utils/helpers';
 
 interface ArtistCardProps {
   person: Person;
+  caption?: string; // under the name, e.g. their follower count
 }
 
 // A round photo and a name, opening their profile, like Spotify's artist row
-export default function ArtistCard({ person: { name, displayName, avatarUrl } }: ArtistCardProps) {
+export default function ArtistCard({
+  person: { name, displayName, avatarUrl },
+  caption = 'Artist',
+}: ArtistCardProps) {
   return (
     <Link
       to={`/${name}`}
@@ -27,7 +31,7 @@ export default function ArtistCard({ person: { name, displayName, avatarUrl } }:
         </span>
       )}
       <p className="mt-3 truncate font-semibold text-white">{displayName ?? name}</p>
-      <p className="text-sm text-neutral-400">Artist</p>
+      <p className="text-sm text-neutral-400">{caption}</p>
     </Link>
   );
 }

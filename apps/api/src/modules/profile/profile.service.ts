@@ -20,6 +20,8 @@ const PERSON_SELECT = {
 
 type Person = Prisma.UserGetPayload<{ select: typeof PERSON_SELECT }>;
 
+const SEARCH_LIMIT = 20;
+
 const followsKey = (name: string) => `profile:${name}:follows`;
 
 @Injectable()
@@ -68,6 +70,23 @@ export class ProfileService {
     const data = await this.loadFollows(name);
     await this.redis.set(followsKey(name), JSON.stringify(data), 'EX', 600).catch(() => null);
     return data;
+  }
+
+  /** People whose name or display name contains q, most followed first */
+  async search(q: string) {
+    const contains = { contains: q, mode: 'insensitive' } as const;
+    const users = await this.prisma.user.findMany({
+      where: { OR: [{ name: contains }, { profile: { displayName: contains } }] },
+      orderBy: { followers: { _count: 'desc' } },
+      take: SEARCH_LIMIT,
+      select: { ...PERSON_SELECT, _count: { select: { followers: true } } },
+    });
+    return Promise.all(
+      users.map(async ({ _count, ...person }) => ({
+        ...(await this.toPerson(person)),
+        followers: _count.followers,
+      })),
+    );
   }
 
   /** Follows the user, or unfollows if you already do */

@@ -1,7 +1,10 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  /* Spotify's own font (Spotify Mix) isn't free; Figtree is the closest match. One family
+     everywhere, like Spotify: regular for text, bold for headings */
+  --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
 
   /* Layered dark surfaces for the creator pages: base → panel → raised */
   --color-ink-950: #07090d;

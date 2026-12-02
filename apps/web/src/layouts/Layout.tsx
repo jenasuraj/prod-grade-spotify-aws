@@ -13,6 +13,7 @@ export default function Layout() {
   const authenticated = useAppSelector((s) => s.auth.status === 'authenticated');
   const playing = useAppSelector((s) => !!s.player.current);
   // Loaded once per login for the sidebar, the Liked Songs page and the player's next/previous
+
   useEffect(() => {
     if (!authenticated) return;
     void dispatch(fetchLikedSongs());

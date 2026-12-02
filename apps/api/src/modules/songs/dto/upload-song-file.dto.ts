@@ -23,6 +23,7 @@ export const GENRES = [
   'Lo-fi',
   'Indie',
   'Folk',
+  'Peace',
 ];
 
 // Describes one file; the bytes go straight from the browser to S3.

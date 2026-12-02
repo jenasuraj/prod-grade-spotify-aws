@@ -56,5 +56,12 @@ export interface SearchSong extends Song {
   following: boolean;
 }
 
+// What localStorage keeps of the player: fresh urls are fetched on restore, since they expire
+export interface SavedPlayer {
+  id: string;
+  position: number; // seconds
+  loop: boolean;
+}
+
 // The song in the player bar; artist is known everywhere except your own library
 export type NowPlaying = Song & { artist?: string };
