@@ -3,9 +3,9 @@ import { Heart } from 'lucide-react';
 interface SongActionsProps {
   title: string;
   liked: boolean;
-  following: boolean;
+  following?: boolean;
   onLike: () => void;
-  onFollow?: () => void; // no follow button without it, e.g. on your own songs
+  onFollow?: () => void; // no follow button without it, e.g. on your own songs or in the player
 }
 
 // Follow the artist (for someone else's song) and like the song

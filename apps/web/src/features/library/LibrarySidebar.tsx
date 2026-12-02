@@ -5,13 +5,18 @@ import PlaylistCover from '../../components/playlists/PlaylistCover';
 import { useAppSelector } from '../../store';
 import { LIKED_ARTWORK } from '../../utils/helpers';
 
+
+
 const ITEM = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-3 rounded-md p-2 transition hover:bg-white/[0.06] ${isActive ? 'bg-white/[0.08]' : ''}`;
 
 const songs = (count: number) => `${count} ${count === 1 ? 'song' : 'songs'}`;
 
+
+
 // Left panel of the panel layout: Liked Songs pinned first, then your playlists, like on Spotify
 export default function LibrarySidebar() {
+  
   const likedCount = useAppSelector((s) => s.library.liked.length);
   const playlists = useAppSelector((s) => s.playlists.mine);
 

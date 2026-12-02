@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import PageLoader from '../../components/ui/PageLoader';
 import { useAppSelector } from '../../store';
 
+
 export default function ProtectedRoute() {
   const status = useAppSelector((s) => s.auth.status);
   const { pathname } = useLocation();
