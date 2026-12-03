@@ -43,22 +43,25 @@ model Profile {
 
 // The row is saved when the upload url is handed out, before the file reaches S3
 model Song {
-  id            String         @id @default(uuid())
+  id            String                      @id @default(uuid())
   userId        Int
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
   title         String
   description   String?
-  genres        String[]       @default([]) // from the fixed list in upload-song-file.dto.ts
+  genres        String[]                    @default([]) // from the fixed list in upload-song-file.dto.ts
   // songs/<userId>/<id>/<music|image|video>. Each key is saved before its file reaches S3
-  musicKey      String         @unique
+  musicKey      String                      @unique
   imageKey      String?
   videoKey      String?
   likes         Like[]
   playlists     PlaylistSong[]
   // Total seconds everyone has played it, sent by the player a minute at a time
-  listenSeconds Int            @default(0)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  listenSeconds Int                         @default(0)
+  // Meaning of the title, artist, genres and description (all-MiniLM-L6-v2, 384 numbers), for
+  // semantic search. Null until computed; Prisma can't read it, so it's written and searched with raw SQL
+  embedding     Unsupported("vector(384)")?
+  createdAt     DateTime                    @default(now())
+  updatedAt     DateTime                    @updatedAt
 
   @@index([userId])
   @@map("songs")

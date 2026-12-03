@@ -4,11 +4,23 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
 import { S3Service } from '../../infra/s3/s3.service.js';
+import { SongEmbeddingsService } from './song-embeddings.service.js';
 import { SongsService } from './songs.service.js';
 
 const ID = '7f6c2d0e-6a3b-4c1e-9f2a-1b2c3d4e5f60';
 
 const MB = 1024 * 1024;
+
+const songRow = (id: string, title: string) => ({
+  id,
+  title,
+  description: null,
+  genres: [],
+  createdAt: new Date('2026-11-28'),
+  musicKey: `m-${id}`,
+  imageKey: null,
+  videoKey: null,
+});
 
 describe('SongsService', () => {
   let service: SongsService;
@@ -34,6 +46,10 @@ describe('SongsService', () => {
     signedUrl: jest.fn<S3Service['signedUrl']>(),
     deleteMany: jest.fn<S3Service['deleteMany']>(),
   };
+  const embeddings = {
+    store: jest.fn<(songId: string) => Promise<void>>(),
+    nearest: jest.fn<(query: string, k: number) => Promise<string[]>>(),
+  };
   const redis = {
     get: jest.fn<(key: string) => Promise<string | null>>(),
     set: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -51,6 +67,7 @@ describe('SongsService', () => {
         },
         { provide: RedisService, useValue: redis },
         { provide: S3Service, useValue: s3 },
+        { provide: SongEmbeddingsService, useValue: embeddings },
       ],
     }).compile();
     service = module.get(SongsService);
@@ -59,6 +76,8 @@ describe('SongsService', () => {
     redis.get.mockResolvedValue(null);
     redis.set.mockResolvedValue('OK');
     redis.del.mockResolvedValue(1);
+    embeddings.store.mockResolvedValue();
+    embeddings.nearest.mockResolvedValue([]);
   });
 
   it('music without a songId creates the song with its key, then returns the upload url', async () => {
@@ -208,6 +227,43 @@ describe('SongsService', () => {
     expect(redis.set).toHaveBeenCalledWith('songs:search:night', expect.any(String), 'EX', 60);
   });
 
+  it('a title match never runs the semantic search', async () => {
+    songs.findMany.mockResolvedValue([
+      { ...songRow('a', 'Sunset drive'), user: { id: 9, name: 'riya' } },
+    ]);
+    likes.findMany.mockResolvedValue([]);
+    follows.findMany.mockResolvedValue([]);
+    await service.search(7, 'sunset');
+    expect(embeddings.nearest).not.toHaveBeenCalled();
+  });
+
+  it('no title match falls back to the 3 songs closest in meaning, closest first', async () => {
+    songs.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
+      { ...songRow('a', 'Golden hour'), user: { id: 9, name: 'riya' } },
+      { ...songRow('b', 'Evening sky'), user: { id: 9, name: 'riya' } },
+    ]);
+    embeddings.nearest.mockResolvedValue(['b', 'a']);
+    likes.findMany.mockResolvedValue([]);
+    follows.findMany.mockResolvedValue([]);
+    const result = await service.search(7, 'best sunset songs');
+    expect(embeddings.nearest).toHaveBeenCalledWith('best sunset songs', 3);
+    expect(result.map(({ title }) => title)).toEqual(['Evening sky', 'Golden hour']);
+    expect(redis.set).toHaveBeenCalledWith(
+      'songs:search:best sunset songs',
+      expect.any(String),
+      'EX',
+      60,
+    );
+  });
+
+  it('if the model fails, search finds nothing instead of erroring', async () => {
+    songs.findMany.mockResolvedValue([]);
+    embeddings.nearest.mockRejectedValue(new Error('model download failed'));
+    likes.findMany.mockResolvedValue([]);
+    follows.findMany.mockResolvedValue([]);
+    expect(await service.search(7, 'sunset')).toEqual([]);
+  });
+
   it('search serves the shared song list from the cache', async () => {
     redis.get.mockResolvedValue(
       JSON.stringify([{ id: 'b', title: 'Night owl', artist: { id: 9, name: 'riya' } }]),
@@ -311,5 +367,18 @@ describe('SongsService', () => {
     await service.recordListen(ID, { seconds: 40 });
     expect(playlists.updateMany).not.toHaveBeenCalled();
     await expect(service.recordListen(ID, { seconds: 40 })).rejects.toThrow(NotFoundException);
+  });
+
+  it('a new song gets its embedding in the background', async () => {
+    await service.upload(7, { title: 'First light', contentType: 'audio/mpeg', size: MB });
+    const { id } = songs.create.mock.calls[0][0].data as { id: string };
+    expect(embeddings.store).toHaveBeenCalledWith(id);
+  });
+
+  it('a failed embedding does not fail the upload', async () => {
+    embeddings.store.mockRejectedValue(new Error('model download failed'));
+    await expect(
+      service.upload(7, { title: 'First light', contentType: 'audio/mpeg', size: MB }),
+    ).resolves.toMatchObject({ kind: 'music' });
   });
 });

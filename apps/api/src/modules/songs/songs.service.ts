@@ -4,8 +4,10 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
 import { S3Service } from '../../infra/s3/s3.service.js';
+import { inOrder } from '../../lib/in-order.js';
 import { RecordListenDto } from './dto/record-listen.dto.js';
 import { UploadSongFileDto } from './dto/upload-song-file.dto.js';
+import { SongEmbeddingsService } from './song-embeddings.service.js';
 
 const MB = 1024 * 1024;
 
@@ -37,6 +39,9 @@ const UNSUPPORTED =
 
 const SEARCH_LIMIT = 50;
 
+// When no title matches, this many songs closest in meaning (fewer if nothing is close)
+const SIMILAR_LIMIT = 3;
+
 export const SONG_SELECT = {
   id: true,
   title: true,
@@ -47,6 +52,8 @@ export const SONG_SELECT = {
   imageKey: true,
   videoKey: true,
 } as const;
+
+const FOUND_SELECT = { ...SONG_SELECT, user: { select: { id: true, name: true } } } as const;
 
 export type SongRow = Prisma.SongGetPayload<{ select: typeof SONG_SELECT }>;
 
@@ -83,6 +90,7 @@ export class SongsService {
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly s3: S3Service,
+    private readonly embeddings: SongEmbeddingsService,
   ) {}
 
   /** Saves the file's key on the song, then returns the url the browser PUTs the file to */
@@ -125,7 +133,7 @@ export class SongsService {
 
   /** Everyone's songs whose title contains q, with whether you liked each one and follow its artist */
   async search(userId: number, q: string) {
-    const songs = await this.findByTitle(q);
+    const songs = await this.findMatching(q);
     const [likes, follows] = await Promise.all([
       this.prisma.like.findMany({
         where: { userId, songId: { in: songs.map((song) => song.id) } },
@@ -225,21 +233,37 @@ export class SongsService {
     return data;
   }
 
+  // Titles containing q, or if none do, the songs closest in meaning ("sunset songs").
   // The same for every user, so one cached copy per term. 1 min, so new uploads show up quickly
-  private async findByTitle(q: string) {
+  private async findMatching(q: string) {
     const cached = await this.redis.get(searchKey(q)).catch(() => null);
     if (cached) return JSON.parse(cached) as FoundSong[];
-    const songs = await this.prisma.song.findMany({
+    const byTitle = await this.prisma.song.findMany({
       where: { title: { contains: q, mode: 'insensitive' } },
       orderBy: { createdAt: 'desc' },
       take: SEARCH_LIMIT,
-      select: { ...SONG_SELECT, user: { select: { id: true, name: true } } },
+      select: FOUND_SELECT,
     });
+    const songs = byTitle.length ? byTitle : await this.findSimilar(q);
     const data: FoundSong[] = await Promise.all(
       songs.map(async ({ user, ...song }) => ({ ...(await this.withUrls(song)), artist: user })),
     );
     await this.redis.set(searchKey(q), JSON.stringify(data), 'EX', 60).catch(() => null);
     return data;
+  }
+
+  // If the model can't run, semantic search finds nothing rather than failing the whole search
+  private async findSimilar(q: string) {
+    const ids = await this.embeddings.nearest(q, SIMILAR_LIMIT).catch((err: Error) => {
+      this.logger.warn(`Semantic search failed: ${err.message}`);
+      return [];
+    });
+    if (!ids.length) return [];
+    const songs = await this.prisma.song.findMany({
+      where: { id: { in: ids } },
+      select: FOUND_SELECT,
+    });
+    return inOrder(ids, songs);
   }
 
   /** Swaps a song's S3 keys for 1 hour urls from the private bucket */
@@ -268,6 +292,10 @@ export class SongsService {
       data: { id, userId, title, description, genres, musicKey: key },
     });
     await this.redis.del(mineKey(userId)).catch(() => null);
+    // In the background: the upload doesn't wait for the model, and a failed one is redone at startup
+    void this.embeddings
+      .store(id)
+      .catch((err: Error) => this.logger.warn(`Song ${id} not embedded: ${err.message}`));
   }
 
   private async attach(userId: number, id: string, kind: SongFile, key: string) {
