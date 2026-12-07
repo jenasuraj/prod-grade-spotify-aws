@@ -16,9 +16,11 @@ import { SearchModule } from './modules/search/search.module.js';
 import { SongsModule } from './modules/songs/songs.module.js';
 import { DummyModule } from './modules/dummy/dummy.module.js';
 
+
+
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true }),  //reads .env, gives ConfigService to everyone
     // infra: connections, no routes
     PrismaModule,
     RedisModule,

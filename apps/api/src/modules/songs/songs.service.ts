@@ -9,10 +9,11 @@ import { RecordListenDto } from './dto/record-listen.dto.js';
 import { UploadSongFileDto } from './dto/upload-song-file.dto.js';
 import { SongEmbeddingsService } from './song-embeddings.service.js';
 
+
+
+
 const MB = 1024 * 1024;
-
 type SongFile = 'music' | 'image' | 'video';
-
 const FILE_RULES: Record<SongFile, { label: string; maxSize: number; types: string[] }> = {
   music: {
     label: 'Music',
@@ -33,12 +34,8 @@ const FILE_RULES: Record<SongFile, { label: string; maxSize: number; types: stri
 };
 
 const KEY_FIELD = { music: 'musicKey', image: 'imageKey', video: 'videoKey' } as const;
-
-const UNSUPPORTED =
-  'Upload music (mp3, m4a, wav, flac, ogg), an image (jpg, png, webp) or a video (mp4, webm)';
-
+const UNSUPPORTED = 'Upload music (mp3, m4a, wav, flac, ogg), an image (jpg, png, webp) or a video (mp4, webm)';
 const SEARCH_LIMIT = 50;
-
 // When no title matches, this many songs closest in meaning (fewer if nothing is close)
 const SIMILAR_LIMIT = 3;
 
@@ -54,7 +51,6 @@ export const SONG_SELECT = {
 } as const;
 
 const FOUND_SELECT = { ...SONG_SELECT, user: { select: { id: true, name: true } } } as const;
-
 export type SongRow = Prisma.SongGetPayload<{ select: typeof SONG_SELECT }>;
 
 export type SongWithUrls = Omit<SongRow, 'musicKey' | 'imageKey' | 'videoKey'> & {
@@ -64,8 +60,12 @@ export type SongWithUrls = Omit<SongRow, 'musicKey' | 'imageKey' | 'videoKey'> &
 };
 
 type FoundSong = SongWithUrls & { artist: { id: number; name: string } };
-
 type LikedSong = SongWithUrls & { artist: string; addedAt: Date };
+
+
+
+
+
 
 // The file's type decides what it is
 const kindOf = (contentType: string) =>
@@ -77,10 +77,12 @@ const keyFor = (userId: number, songId: string, kind: SongFile) =>
   `songs/${userId}/${songId}/${kind}`;
 
 const mineKey = (userId: number) => `songs:mine:${userId}`;
-
 const searchKey = (q: string) => `songs:search:${q.toLowerCase()}`;
-
 const likedKey = (userId: number) => `songs:liked:${userId}`;
+
+
+
+
 
 @Injectable()
 export class SongsService {
@@ -92,6 +94,8 @@ export class SongsService {
     private readonly s3: S3Service,
     private readonly embeddings: SongEmbeddingsService,
   ) {}
+
+
 
   /** Saves the file's key on the song, then returns the url the browser PUTs the file to */
   async upload(userId: number, { songId, contentType, size, ...details }: UploadSongFileDto) {
@@ -108,6 +112,10 @@ export class SongsService {
     return { id, kind, url };
   }
 
+
+
+
+
   /** Your songs, newest first, each file with a 1 hour url from the private bucket */
   async findMine(userId: number) {
     const cached = await this.redis.get(mineKey(userId)).catch(() => null);
@@ -123,6 +131,10 @@ export class SongsService {
     return data;
   }
 
+
+
+
+
   /** A profile's own songs and the songs they liked, both newest first */
   async findByUser(name: string) {
     const user = await this.prisma.user.findUnique({ where: { name }, select: { id: true } });
@@ -130,6 +142,10 @@ export class SongsService {
     const [songs, liked] = await Promise.all([this.findMine(user.id), this.findLiked(user.id)]);
     return { songs, liked };
   }
+
+
+
+
 
   /** Everyone's songs whose title contains q, with whether you liked each one and follow its artist */
   async search(userId: number, q: string) {
@@ -155,6 +171,10 @@ export class SongsService {
     }));
   }
 
+
+
+
+
   /** Likes the song, or unlikes it if you already do */
   async toggleLike(userId: number, songId: string) {
     const song = await this.prisma.song.findUnique({ where: { id: songId }, select: { id: true } });
@@ -166,6 +186,10 @@ export class SongsService {
     await this.redis.del(likedKey(userId)).catch(() => null);
     return { liked: !count };
   }
+
+
+
+
 
   /** Adds listening time to the song, and to the playlist it was played from if it's in it */
   async recordListen(songId: string, { seconds, playlistId }: RecordListenDto) {
@@ -180,6 +204,10 @@ export class SongsService {
       });
     return { message: 'Listen recorded' };
   }
+
+
+
+
 
   /** Deletes the song, then its files. Db first: a failed S3 call only leaves unseen files, never a broken song */
   async remove(userId: number, id: string) {
@@ -199,6 +227,11 @@ export class SongsService {
     return { message: 'Song deleted' };
   }
 
+
+
+
+
+
   /** One song with fresh play urls, e.g. to resume it after a reload when the old urls expired */
   async findOne(id: string) {
     const song = await this.prisma.song.findUnique({
@@ -209,6 +242,11 @@ export class SongsService {
     const { user, ...rest } = song;
     return { ...(await this.withUrls(rest)), artist: user.name };
   }
+
+
+
+
+
 
   /** Songs you liked, latest like first. Same 10 min cache as findMine; liking or unliking clears it */
   async findLiked(userId: number) {
@@ -233,6 +271,11 @@ export class SongsService {
     return data;
   }
 
+
+
+
+
+
   // Titles containing q, or if none do, the songs closest in meaning ("sunset songs").
   // The same for every user, so one cached copy per term. 1 min, so new uploads show up quickly
   private async findMatching(q: string) {
@@ -252,6 +295,11 @@ export class SongsService {
     return data;
   }
 
+
+
+
+
+
   // If the model can't run, semantic search finds nothing rather than failing the whole search
   private async findSimilar(q: string) {
     const ids = await this.embeddings.nearest(q, SIMILAR_LIMIT).catch((err: Error) => {
@@ -266,6 +314,11 @@ export class SongsService {
     return inOrder(ids, songs);
   }
 
+
+
+
+
+
   /** Swaps a song's S3 keys for 1 hour urls from the private bucket */
   async withUrls({ musicKey, imageKey, videoKey, ...song }: SongRow): Promise<SongWithUrls> {
     const sign = (key: string | null) => (key ? this.s3.signedUrl(key) : null);
@@ -276,6 +329,11 @@ export class SongsService {
     ]);
     return { ...song, musicUrl, imageUrl, videoUrl };
   }
+
+
+
+
+
 
   // A song starts with its music; the image and video are added to it afterwards
   private async create(
@@ -297,6 +355,10 @@ export class SongsService {
       .store(id)
       .catch((err: Error) => this.logger.warn(`Song ${id} not embedded: ${err.message}`));
   }
+
+
+
+
 
   private async attach(userId: number, id: string, kind: SongFile, key: string) {
     const song = await this.prisma.song.findFirst({ where: { id, userId }, select: { id: true } });

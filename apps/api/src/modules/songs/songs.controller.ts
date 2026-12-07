@@ -1,17 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  ParseUUIDPipe,
-  Post,
-  Query,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, Req, UseGuards, } from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthGuard, type AuthUser } from '../auth/auth.guard.js';
 import { RecordListenDto } from './dto/record-listen.dto.js';
@@ -19,7 +6,9 @@ import { SearchSongsDto } from './dto/search-songs.dto.js';
 import { UploadSongFileDto } from './dto/upload-song-file.dto.js';
 import { SongsService } from './songs.service.js';
 
+
 type AuthRequest = Request & { user: AuthUser };
+
 
 @Controller('songs')
 @UseGuards(AuthGuard)
