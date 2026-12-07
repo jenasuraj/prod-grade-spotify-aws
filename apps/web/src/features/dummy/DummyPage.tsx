@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { APP_NAME } from '../../utils/helpers';
 
-const TITLE = 'Git conflict lab';
+const TITLE = 'Merge vs rebase lab';
 
-const SUBTITLE = 'Two people edited this file at the same time. Now git needs a human.';
+const SUBTITLE = 'Same changes, two ways to combine them. Watch the history.';
 
 const CHECKLIST = [
+  'Fetch before you start',
   'Change a line here and commit it',
   'Change the same line on GitHub',
   'Pull, and resolve the conflict',
