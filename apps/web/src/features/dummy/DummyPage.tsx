@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { APP_NAME } from '../../utils/helpers';
 
-const TITLE = 'Practice page';
+const TITLE = 'Git conflict lab';
 
-const SUBTITLE = 'A public page for learning how git merges and conflicts work.';
+const SUBTITLE = 'Two people edited this file at the same time. Now git needs a human.';
 
 const STEPS = [
   'Change a line here and commit it',
   'Change the same line on GitHub',
   'Pull, and resolve the conflict',
+  'Push the merged result',
 ];
 
 // /dummy: public, no login needed. Only here to practise resolving git conflicts
@@ -28,7 +29,7 @@ export default function DummyPage() {
       <button
         type="button"
         onClick={() => setCount(count + 1)}
-        className="rounded-full bg-lime-300 px-5 py-2 font-semibold text-ink-950"
+        className="rounded-full bg-sky-300 px-5 py-2 font-semibold text-ink-950"
       >
         Clicked {count} times
       </button>
