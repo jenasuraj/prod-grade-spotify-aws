@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate, RouterProvider, type RouteObject } from 
 import AuthPage from './features/auth/AuthPage';
 import GuestRoute from './features/auth/GuestRoute';
 import ProtectedRoute from './features/auth/ProtectedRoute';
+import DummyPage from './features/dummy/DummyPage';
 import HealthPage from './features/health/HealthPage';
 import HomePage from './features/home/HomePage';
 import LikedSongsPage from './features/library/LikedSongsPage';
@@ -36,7 +37,9 @@ const routes: RouteObject[] = [
           { path: '/songs/new', element: <UploadSongPage /> },
         ],
       },
-      // The only public page: a profile, e.g. /suraj. Fixed paths above win over this one
+      // Public, for practising git conflicts
+      { path: '/dummy', element: <DummyPage /> },
+      // Public: a profile, e.g. /suraj. Fixed paths above win over this one
       { path: '/:name', element: <ProfilePage /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
