@@ -10,6 +10,7 @@ const STEPS = [
   'Change the same line on GitHub',
   'Pull, and resolve the conflict',
   'Push the merged result',
+  'Run the tests',
 ];
 
 // /dummy: public, no login needed. Only here to practise resolving git conflicts
