@@ -5,13 +5,21 @@ const TITLE = 'Git conflict lab';
 
 const SUBTITLE = 'Two people edited this file at the same time. Now git needs a human.';
 
-const STEPS = [
+const CHECKLIST = [
   'Change a line here and commit it',
   'Change the same line on GitHub',
   'Pull, and resolve the conflict',
   'Push the merged result',
   'Run the tests',
 ];
+
+// Five clicks, then the counter wraps back to zero
+const MAX_CLICKS = 5;
+
+const nextCount = (count: number) => (count + 1) % (MAX_CLICKS + 1);
+
+const labelFor = (count: number) =>
+  count === MAX_CLICKS ? 'Full! Click to start over' : `Clicked ${count} of ${MAX_CLICKS}`;
 
 // /dummy: public, no login needed. Only here to practise resolving git conflicts
 export default function DummyPage() {
@@ -23,16 +31,16 @@ export default function DummyPage() {
       <h1 className="font-display text-4xl font-bold tracking-tight text-white">{TITLE}</h1>
       <p className="text-neutral-400">{SUBTITLE}</p>
       <ol className="list-decimal space-y-2 pl-5 text-neutral-200">
-        {STEPS.map((step) => (
+        {CHECKLIST.map((step) => (
           <li key={step}>{step}</li>
         ))}
       </ol>
       <button
         type="button"
-        onClick={() => setCount(count + 1)}
-        className="rounded-full bg-sky-300 px-5 py-2 font-semibold text-ink-950"
+        onClick={() => setCount(nextCount(count))}
+        className="rounded-full bg-sky-300 px-6 py-3 font-semibold text-ink-950"
       >
-        Clicked {count} times
+        {labelFor(count)}
       </button>
     </div>
   );
