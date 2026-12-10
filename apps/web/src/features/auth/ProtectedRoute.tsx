@@ -2,12 +2,12 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import PageLoader from '../../components/ui/PageLoader';
 import { useAppSelector } from '../../store';
 
-
 export default function ProtectedRoute() {
   const status = useAppSelector((s) => s.auth.status);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   if (status === 'loading') return <PageLoader />;
   if (status === 'unauthenticated')
-    return <Navigate to="/login" replace state={{ from: pathname }} />;
+    // With the query, so a shared link (/?shareId=…) still plays after logging in
+    return <Navigate to="/login" replace state={{ from: pathname + search }} />;
   return <Outlet />;
 }

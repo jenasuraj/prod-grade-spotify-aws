@@ -25,6 +25,9 @@ export const formatMinutes = (seconds: number) => `${COMPACT.format(Math.floor(s
 export const countOf = (count: number, noun: string) =>
   `${count} ${count === 1 ? noun : `${noun}s`}`;
 
+// Opens the song in the player for whoever follows it (they log in first if needed)
+export const shareLinkFor = (songId: string) => `${window.location.origin}/?shareId=${songId}`;
+
 export const getInitials = (name: string) =>
   name
     .split(' ')

@@ -4,6 +4,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
 import { S3Service } from '../../infra/s3/s3.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { SongEmbeddingsService } from './song-embeddings.service.js';
 import { SongsService } from './songs.service.js';
 
@@ -46,6 +47,9 @@ describe('SongsService', () => {
     signedUrl: jest.fn<S3Service['signedUrl']>(),
     deleteMany: jest.fn<S3Service['deleteMany']>(),
   };
+  const notifications = {
+    songPublished: jest.fn<(artistId: number, songId: string) => Promise<void>>(),
+  };
   const embeddings = {
     store: jest.fn<(songId: string) => Promise<void>>(),
     nearest: jest.fn<(query: string, k: number) => Promise<string[]>>(),
@@ -68,6 +72,7 @@ describe('SongsService', () => {
         { provide: RedisService, useValue: redis },
         { provide: S3Service, useValue: s3 },
         { provide: SongEmbeddingsService, useValue: embeddings },
+        { provide: NotificationsService, useValue: notifications },
       ],
     }).compile();
     service = module.get(SongsService);
@@ -78,6 +83,7 @@ describe('SongsService', () => {
     redis.del.mockResolvedValue(1);
     embeddings.store.mockResolvedValue();
     embeddings.nearest.mockResolvedValue([]);
+    notifications.songPublished.mockResolvedValue();
   });
 
   it('music without a songId creates the song with its key, then returns the upload url', async () => {
@@ -380,5 +386,34 @@ describe('SongsService', () => {
     await expect(
       service.upload(7, { title: 'First light', contentType: 'audio/mpeg', size: MB }),
     ).resolves.toMatchObject({ kind: 'music' });
+  });
+
+  it('publishing releases the song once and tells the followers', async () => {
+    songs.updateMany.mockResolvedValue({ count: 1 });
+    expect(await service.publish(7, ID)).toEqual({ message: 'Song published' });
+    expect(songs.updateMany).toHaveBeenCalledWith({
+      where: { id: ID, userId: 7, publishedAt: null },
+      data: { publishedAt: expect.any(Date) },
+    });
+    expect(notifications.songPublished).toHaveBeenCalledWith(7, ID);
+  });
+
+  it('publishing again does not notify twice', async () => {
+    songs.updateMany.mockResolvedValue({ count: 0 });
+    songs.findFirst.mockResolvedValue({ id: ID });
+    expect(await service.publish(7, ID)).toEqual({ message: 'Song already published' });
+    expect(notifications.songPublished).not.toHaveBeenCalled();
+  });
+
+  it("cannot publish a song that isn't yours or doesn't exist", async () => {
+    songs.updateMany.mockResolvedValue({ count: 0 });
+    songs.findFirst.mockResolvedValue(null);
+    await expect(service.publish(7, ID)).rejects.toThrow(NotFoundException);
+  });
+
+  it('a failed notification does not fail the publish', async () => {
+    songs.updateMany.mockResolvedValue({ count: 1 });
+    notifications.songPublished.mockRejectedValue(new Error('db busy'));
+    await expect(service.publish(7, ID)).resolves.toEqual({ message: 'Song published' });
   });
 });

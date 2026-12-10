@@ -1,4 +1,8 @@
-import { Heart } from 'lucide-react';
+import { Check, Heart, Share2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
+// How long the share button shows its tick after copying
+const COPIED_MS = 2000;
 
 interface SongActionsProps {
   title: string;
@@ -6,16 +10,31 @@ interface SongActionsProps {
   following?: boolean;
   onLike: () => void;
   onFollow?: () => void; // no follow button without it, e.g. on your own songs or in the player
+  onShare?: () => Promise<void>; // copies the song's link; no share button without it
 }
 
-// Follow the artist (for someone else's song) and like the song
+// Follow the artist (for someone else's song), like the song, and copy its link
 export default function SongActions({
   title,
   liked,
   following,
   onLike,
   onFollow,
+  onShare,
 }: SongActionsProps) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  // The tick shows only if the copy worked (the clipboard can be blocked)
+  const handleShare = () =>
+    void onShare?.().then(
+      () => setCopied(true),
+      () => setCopied(false),
+    );
+
   return (
     <>
       {onFollow && (
@@ -37,6 +56,16 @@ export default function SongActions({
       >
         <Heart className={`size-5 ${liked ? 'fill-lime-300 text-lime-300' : ''}`} />
       </button>
+      {onShare && (
+        <button
+          type="button"
+          onClick={handleShare}
+          aria-label={copied ? 'Link copied' : `Share ${title}`}
+          className="shrink-0 text-slate-400 transition hover:scale-110 hover:text-white"
+        >
+          {copied ? <Check className="size-5 text-lime-300" /> : <Share2 className="size-5" />}
+        </button>
+      )}
     </>
   );
 }

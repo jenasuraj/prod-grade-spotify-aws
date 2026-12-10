@@ -4,6 +4,7 @@ import authReducer from './auth/authSlice';
 import chartsReducer from './charts/chartsSlice';
 import healthReducer from './health/healthSlice';
 import libraryReducer from './library/librarySlice';
+import notificationsReducer from './notifications/notificationsSlice';
 import playerReducer from './player/playerSlice';
 import playlistsReducer from './playlists/playlistsSlice';
 import profileReducer from './profile/profileSlice';
@@ -17,6 +18,7 @@ export const makeStore = () =>
       charts: chartsReducer,
       health: healthReducer,
       library: libraryReducer,
+      notifications: notificationsReducer,
       player: playerReducer,
       playlists: playlistsReducer,
       profile: profileReducer,

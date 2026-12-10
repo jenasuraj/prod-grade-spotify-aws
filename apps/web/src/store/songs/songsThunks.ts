@@ -55,6 +55,9 @@ export const uploadSongFile = thunk(
         onUploadProgress: ({ loaded }) =>
           dispatch(fileProgressed({ kind, percent: Math.floor((loaded / file.size) * 100) })),
       });
+      // The music is in storage: release the song, which notifies followers. A failure only
+      // means no notifications, so it doesn't fail the upload
+      if (kind === 'music') await api.post(`/songs/${data.id}/publish`).catch(() => null);
       void dispatch(fetchSongs());
     } catch (err) {
       // S3 answers in XML, and a CORS block has no response at all, so name the file instead

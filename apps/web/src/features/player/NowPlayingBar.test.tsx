@@ -124,4 +124,13 @@ describe('NowPlayingBar', () => {
       'true',
     );
   });
+
+  it("the share button copies the song's link, and says so", async () => {
+    const writeText = jest.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    renderPlaying(likedSong('a'));
+    await userEvent.click(screen.getByRole('button', { name: 'Share Song a' }));
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?shareId=a`);
+    expect(await screen.findByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+  });
 });

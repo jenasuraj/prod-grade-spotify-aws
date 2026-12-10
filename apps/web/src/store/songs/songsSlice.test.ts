@@ -39,6 +39,8 @@ describe('song uploads', () => {
       size: 10,
     });
     expect(put.mock.calls[0].slice(0, 2)).toEqual(['https://s3/music?sig', music]);
+    // The music is in storage, so the song is released (and followers notified)
+    expect(post).toHaveBeenLastCalledWith('/songs/abc/publish');
     expect(store.getState().songs).toMatchObject({
       songId: 'abc',
       uploads: { music: { status: 'done', percent: 100 } },
@@ -49,6 +51,7 @@ describe('song uploads', () => {
     const post = jest
       .spyOn(api, 'post')
       .mockResolvedValueOnce({ data: { id: 'abc', kind: 'music', url: 'https://s3/music?sig' } })
+      .mockResolvedValueOnce({ data: { message: 'Song published' } })
       .mockResolvedValueOnce({ data: { id: 'abc', kind: 'image', url: 'https://s3/image?sig' } });
     jest.spyOn(s3, 'put').mockResolvedValue({});
     const store = makeStore();
@@ -62,6 +65,8 @@ describe('song uploads', () => {
       size: 4,
     });
     expect(store.getState().songs.uploads.image).toEqual({ status: 'done', percent: 100 });
+    // Only the music publishes the song
+    expect(post).toHaveBeenCalledTimes(3);
   });
 
   it('a storage failure names the file, keeps the song id for a retry, and reset clears it', async () => {

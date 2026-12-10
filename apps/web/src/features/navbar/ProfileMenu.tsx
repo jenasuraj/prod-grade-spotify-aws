@@ -1,9 +1,10 @@
 import { CirclePlus, LogIn, LogOut, User } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { logoutUser } from '../../store/auth/authThunks';
 import { getInitials } from '../../utils/helpers';
+import { useDismiss } from './useDismiss';
 
 const ITEM =
   'flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left text-sm text-zinc-100 hover:bg-white/10';
@@ -14,20 +15,8 @@ export default function ProfileMenu() {
   const { status, user } = useAppSelector((s) => s.auth);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const handlePointerDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const handleKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open]);
-  const close = () => setOpen(false);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(ref, open, close);
   // Always lands on /login, also from public pages like a profile
   const handleLogout = async () => {
     close();

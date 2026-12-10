@@ -3,7 +3,7 @@ import type { ProfileResponse } from '../../types/profile';
 import type { NowPlaying, SavedPlayer } from '../../types/song';
 import { sessionExpired } from '../auth/authSlice';
 import { logoutUser } from '../auth/authThunks';
-import { fetchArtist, restoreSong } from './playerThunks';
+import { fetchArtist, playSharedSong, restoreSong } from './playerThunks';
 
 interface PlayerState {
   current: NowPlaying | null;
@@ -57,7 +57,15 @@ const playerSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      .addCase(playSharedSong.fulfilled, (state, { payload }) => {
+        state.current = payload;
+        state.queue = null;
+        state.playlistId = null;
+        startFresh(state);
+      })
+      // A shared song opened on the same page load wins over the one saved from last time
       .addCase(restoreSong.fulfilled, (state, { payload, meta }) => {
+        if (state.current) return;
         const { position, loop }: SavedPlayer = meta.arg;
         state.current = payload;
         state.queue = null;

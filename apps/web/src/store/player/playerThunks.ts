@@ -21,6 +21,16 @@ export const fetchArtist = thunk('player/artist', async (name: string, { rejectW
   }
 });
 
+// A song from a shared link or a notification, with fresh play urls
+export const playSharedSong = thunk('player/shared', async (id: string, { rejectWithValue }) => {
+  try {
+    const { data } = await api.get<NowPlaying>(`/songs/${id}`);
+    return data;
+  } catch (err) {
+    return rejectWithValue(getErrorMessage(err));
+  }
+});
+
 // The saved urls may have expired (they last 1h), so the song is fetched fresh before it's shown
 export const restoreSong = thunk(
   'player/restore',

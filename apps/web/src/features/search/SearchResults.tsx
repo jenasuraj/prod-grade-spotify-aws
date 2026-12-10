@@ -8,7 +8,7 @@ import FormMessage from '../../components/ui/FormMessage';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { songPlayed } from '../../store/player/playerSlice';
 import { followArtist, likeSong, searchAll } from '../../store/search/searchThunks';
-import { APP_NAME, artworkFor, countOf, getInitials } from '../../utils/helpers';
+import { APP_NAME, artworkFor, countOf, getInitials, shareLinkFor } from '../../utils/helpers';
 
 // Searches only once typing stops for this long, so each keystroke doesn't hit the api
 const TYPING_DELAY = 500;
@@ -104,6 +104,7 @@ export default function SearchResults({ q }: SearchResultsProps) {
                   liked={song.liked}
                   following={song.following}
                   onLike={() => void dispatch(likeSong(song.id))}
+                  onShare={() => navigator.clipboard.writeText(shareLinkFor(song.id))}
                   onFollow={
                     song.isMine ? undefined : () => void dispatch(followArtist(song.artist))
                   }

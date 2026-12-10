@@ -2,14 +2,15 @@ import { useEffect } from 'react';
 import { Outlet } from 'react-router';
 import { useSessionCheck } from '../features/auth/useSessionCheck';
 import Navbar from '../features/navbar/Navbar';
+import { useNotificationStream } from '../features/notifications/useNotificationStream';
 import NowPlayingBar from '../features/player/NowPlayingBar';
 import { useAppDispatch, useAppSelector } from '../store';
 import { fetchLikedSongs } from '../store/library/libraryThunks';
 import { fetchMyPlaylists } from '../store/playlists/playlistsThunks';
 
-
 export default function Layout() {
   useSessionCheck();
+  useNotificationStream();
   const dispatch = useAppDispatch();
   const authenticated = useAppSelector((s) => s.auth.status === 'authenticated');
   const playing = useAppSelector((s) => !!s.player.current);

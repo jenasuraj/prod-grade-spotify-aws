@@ -5,17 +5,21 @@ import SongActions from '../../components/songs/SongActions';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { loopToggled, playerClosed, queuePlayed } from '../../store/player/playerSlice';
 import { likeSong } from '../../store/search/searchThunks';
-import { artworkFor, GUTTER } from '../../utils/helpers';
+import { artworkFor, GUTTER, shareLinkFor } from '../../utils/helpers';
 import { useListenTracker } from './useListenTracker';
 import { usePlayerStorage } from './usePlayerStorage';
 
-
-
 // Fixed to the bottom of every page, so a song keeps playing while you browse
 export default function NowPlayingBar() {
-
   const dispatch = useAppDispatch();
-  const { current: song, queue, playlistId, loop, startAt, autoPlay, } = useAppSelector((s) => s.player);
+  const {
+    current: song,
+    queue,
+    playlistId,
+    loop,
+    startAt,
+    autoPlay,
+  } = useAppSelector((s) => s.player);
   const liked = useAppSelector((s) => s.library.liked);
   const savePosition = usePlayerStorage();
   const handleListen = useListenTracker(song?.id, playlistId);
@@ -72,6 +76,7 @@ export default function NowPlayingBar() {
           title={song.title}
           liked={liked.some(({ id }) => id === song.id)}
           onLike={() => void dispatch(likeSong(song.id))}
+          onShare={() => navigator.clipboard.writeText(shareLinkFor(song.id))}
         />
       </div>
       {/* key: a new song remounts the player, so it starts from 0 and plays */}

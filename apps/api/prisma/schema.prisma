@@ -21,6 +21,8 @@ model User {
   followers     Follow[]       @relation("followers")
   playlists     Playlist[]
   playlistLikes PlaylistLike[]
+  notifications Notification[] @relation("received")
+  notified      Notification[] @relation("caused")
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
@@ -57,6 +59,9 @@ model Song {
   playlists     PlaylistSong[]
   // Total seconds everyone has played it, sent by the player a minute at a time
   listenSeconds Int                         @default(0)
+  // Set once the music is uploaded; followers are notified then, and only once
+  publishedAt   DateTime?
+  notifications Notification[]
   // Meaning of the title, artist, genres and description (all-MiniLM-L6-v2, 384 numbers), for
   // semantic search. Null until computed; Prisma can't read it, so it's written and searched with raw SQL
   embedding     Unsupported("vector(384)")?
@@ -139,4 +144,26 @@ model PlaylistLike {
   @@unique([userId, playlistId])
   @@index([playlistId])
   @@map("playlist_likes")
+}
+
+enum NotificationType {
+  new_song
+}
+
+// One row per receiver, saved whether or not they're online; the bell reads these
+model Notification {
+  id        Int              @id @default(autoincrement())
+  userId    Int // who receives it
+  user      User             @relation("received", fields: [userId], references: [id], onDelete: Cascade)
+  actorId   Int // who caused it, e.g. the artist who released the song
+  actor     User             @relation("caused", fields: [actorId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  songId    String?
+  song      Song?            @relation(fields: [songId], references: [id], onDelete: Cascade)
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId, createdAt])
+  @@index([songId])
+  @@map("notifications")
 }

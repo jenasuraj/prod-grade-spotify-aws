@@ -13,7 +13,6 @@ import UploadSongPage from './features/songs/UploadSongPage';
 import Layout from './layouts/Layout';
 import PanelLayout from './layouts/PanelLayout';
 
-
 const routes: RouteObject[] = [
   {
     element: <Layout />,

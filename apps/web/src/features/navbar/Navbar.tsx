@@ -1,10 +1,11 @@
-import { Archive, Bell, CircleArrowDown, House, Search, Users } from 'lucide-react';
+import { Archive, CircleArrowDown, House, Search, Users } from 'lucide-react';
 import { FaSpotify } from 'react-icons/fa';
 import type { ChangeEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { termChanged } from '../../store/search/searchSlice';
 import { GUTTER } from '../../utils/helpers';
+import NotificationBell from '../notifications/NotificationBell';
 import ProfileMenu from './ProfileMenu';
 
 const ICON_BUTTON =
@@ -16,6 +17,7 @@ export default function Navbar() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const term = useAppSelector((s) => s.search.term);
+  const authenticated = useAppSelector((s) => s.auth.status === 'authenticated');
   const handleSearch = (e: ChangeEvent<HTMLInputElement>) => {
     dispatch(termChanged(e.target.value));
     if (pathname !== '/') void navigate('/');
@@ -57,9 +59,7 @@ export default function Navbar() {
         >
           <CircleArrowDown className="size-5" /> Install App
         </button>
-        <button type="button" aria-label="What's New" className={`${ICON_BUTTON} hidden sm:grid`}>
-          <Bell className="size-5" />
-        </button>
+        {authenticated && <NotificationBell />}
         <button
           type="button"
           aria-label="Friend Activity"

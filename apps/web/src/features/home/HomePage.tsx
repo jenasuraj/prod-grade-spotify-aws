@@ -3,13 +3,14 @@ import ArtistCard from '../../components/profile/ArtistCard';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchFollowing } from '../../store/library/libraryThunks';
 import { APP_NAME } from '../../utils/helpers';
+import { useSharedSong } from '../player/useSharedSong';
 import SearchResults from '../search/SearchResults';
 import TopCharts from './TopCharts';
-
 
 // The middle panel of PanelLayout at /: search results while typing, otherwise who you follow and the charts
 export default function HomePage() {
   const dispatch = useAppDispatch();
+  useSharedSong();
   const q = useAppSelector((s) => s.search.term).trim();
   const following = useAppSelector((s) => s.library.following);
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { api } from '../../lib/api';
@@ -9,10 +9,15 @@ import type { ValidateResponse } from '../../types/auth';
 import HomePage from './HomePage';
 
 // react-router 8 uses import.meta, which Jest can't load in CommonJS mode; Link is all we need
+const mockParams = { current: new URLSearchParams() };
+
+const mockSetParams = jest.fn();
+
 jest.mock('react-router', () => ({
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
     <a href={to}>{children}</a>
   ),
+  useSearchParams: () => [mockParams.current, mockSetParams],
 }));
 
 const signedIn: ValidateResponse = {
@@ -50,11 +55,12 @@ const renderWith = (session?: ValidateResponse, term = '') => {
   store.dispatch(termChanged(term));
   store.dispatch(validateSession.pending('id'));
   if (session) store.dispatch(validateSession.fulfilled(session, 'id'));
-  return render(
+  render(
     <Provider store={store}>
       <HomePage />
     </Provider>,
   );
+  return store;
 };
 
 describe('HomePage', () => {
@@ -202,5 +208,20 @@ describe('HomePage', () => {
     act(() => seen.at(-1)!([{ isIntersecting: true } as IntersectionObserverEntry], {} as never));
     expect(await screen.findByText('Runway')).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith('/charts/songs', { params: { page: 2 } });
+  });
+
+  it('a shared link (/?shareId=…) puts that song in the player, then leaves the url', async () => {
+    mockParams.current = new URLSearchParams({ shareId: 'a' });
+    const get = mockApi({
+      '/profile/suraj/follows': { following: [] },
+      '/songs/a': { ...chartSong('a', 'Faded') },
+    });
+    const store = renderWith(signedIn);
+    await waitFor(() => expect(store.getState().player.current?.title).toBe('Faded'));
+    expect(get).toHaveBeenCalledWith('/songs/a');
+    expect(store.getState().player.autoPlay).toBe(true);
+    const [update] = mockSetParams.mock.calls[0] as [(p: URLSearchParams) => URLSearchParams];
+    expect(update(new URLSearchParams({ shareId: 'a' })).has('shareId')).toBe(false);
+    mockParams.current = new URLSearchParams();
   });
 });
