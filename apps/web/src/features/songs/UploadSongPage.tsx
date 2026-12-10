@@ -1,5 +1,6 @@
-import { ArrowRight, Clapperboard, LoaderCircle, Plus, Search } from 'lucide-react';
+import { ArrowRight, Clapperboard, Crown, LoaderCircle, Plus, Search } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import ArtworkDrop from '../../components/songs/ArtworkDrop';
 import AudioDropzone from '../../components/songs/AudioDropzone';
 import GenrePicker from '../../components/songs/GenrePicker';
@@ -13,7 +14,14 @@ import { songPlayed } from '../../store/player/playerSlice';
 import { songReset } from '../../store/songs/songsSlice';
 import { deleteSong, fetchSongs, uploadSongFile } from '../../store/songs/songsThunks';
 import type { FileUpload, SongFileKind } from '../../types/song';
-import { APP_NAME, artworkFor, formatBytes, GUTTER, scrollToSection } from '../../utils/helpers';
+import {
+  APP_NAME,
+  artworkFor,
+  formatBytes,
+  FREE_SONG_LIMIT,
+  GUTTER,
+  scrollToSection,
+} from '../../utils/helpers';
 import { useActiveSection } from './useActiveSection';
 import { useObjectUrl } from './useObjectUrl';
 
@@ -66,6 +74,11 @@ const fileDetail = ({ status, percent }: FileUpload, file: File | undefined, idl
   return idle;
 };
 
+const videoHint = (premium: boolean, musicDone: boolean) => {
+  if (!premium) return 'Videos are a Premium feature';
+  return musicDone ? 'MP4 or WebM · up to 200 MB' : 'Unlocks once the track is up';
+};
+
 export default function UploadSongPage() {
   const dispatch = useAppDispatch();
   const { songId, uploads, error, list, listLoading, listError, deleting } = useAppSelector(
@@ -82,6 +95,9 @@ export default function UploadSongPage() {
   const coverPreview = useObjectUrl(files.image);
   const active = useActiveSection(SECTIONS);
   const musicDone = uploads.music.status === 'done';
+  const premium = me?.premium ?? false;
+  // A song already started can still be finished; only a new one counts against the limit
+  const atLimit = !premium && !songId && list.length >= FREE_SONG_LIMIT;
   const busy = Object.values(uploads).some(({ status }) => status === 'uploading');
   const seed = songId ?? (title || 'new');
   const needle = query.trim().toLowerCase();
@@ -115,7 +131,7 @@ export default function UploadSongPage() {
     },
     {
       label: 'Video',
-      detail: fileDetail(uploads.video, files.video, 'Optional'),
+      detail: premium ? fileDetail(uploads.video, files.video, 'Optional') : 'Premium only',
       state: fileState(uploads.video),
     },
   ];
@@ -156,7 +172,9 @@ export default function UploadSongPage() {
       <title>{`Studio — ${APP_NAME}`}</title>
 
       <SectionTabs ids={SECTIONS} active={active} onSelect={scrollToSection}>
-        {list.length} {list.length === 1 ? 'track' : 'tracks'} in your library
+        {premium
+          ? `${list.length} ${list.length === 1 ? 'track' : 'tracks'} in your library`
+          : `${list.length} of ${FREE_SONG_LIMIT} free tracks used`}
       </SectionTabs>
 
       <section id="studio" className="relative isolate scroll-mt-28 overflow-hidden">
@@ -245,7 +263,7 @@ export default function UploadSongPage() {
               ) : (
                 <button
                   type="submit"
-                  disabled={busy || !files.music || !title.trim()}
+                  disabled={busy || atLimit || !files.music || !title.trim()}
                   className="group flex items-center gap-2 rounded-full bg-lime-300 px-6 py-3 text-sm font-bold text-ink-950 transition hover:bg-lime-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-30 motion-reduce:transition-none"
                 >
                   {busy ? (
@@ -267,6 +285,14 @@ export default function UploadSongPage() {
                   : 'Audio goes straight from your browser to storage.'}
               </p>
             </div>
+            {atLimit && (
+              <p className="mt-4 flex max-w-xl flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-amber-300/10 px-4 py-3 text-sm text-amber-100 ring-1 ring-amber-300/20">
+                You've used all {FREE_SONG_LIMIT} free tracks.
+                <Link to="/premium" className="font-semibold text-lime-300 hover:underline">
+                  Go Premium to upload more
+                </Link>
+              </p>
+            )}
             <div className="mt-4 max-w-xl">
               <FormMessage message={fileMessage || error} />
             </div>
@@ -281,14 +307,22 @@ export default function UploadSongPage() {
             </div>
             <MediaSlot
               label="Add a video"
-              hint={musicDone ? 'MP4 or WebM · up to 200 MB' : 'Unlocks once the track is up'}
+              hint={videoHint(premium, musicDone)}
               accept={FILES.video.accept}
               icon={Clapperboard}
               upload={uploads.video}
               file={files.video}
-              disabled={!musicDone}
+              disabled={!premium || !musicDone}
               onSelect={pick('video')}
             />
+            {!premium && (
+              <Link
+                to="/premium"
+                className="flex items-center gap-2 text-sm font-semibold text-lime-300 hover:underline"
+              >
+                <Crown className="size-4" /> Go Premium to add videos
+              </Link>
+            )}
           </aside>
         </form>
       </section>

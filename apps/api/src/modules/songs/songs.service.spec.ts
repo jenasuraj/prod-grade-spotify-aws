@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
@@ -26,6 +26,7 @@ const songRow = (id: string, title: string) => ({
 describe('SongsService', () => {
   let service: SongsService;
   const songs = {
+    count: jest.fn<(args: unknown) => Promise<number>>(),
     create: jest.fn<(args: { data: Record<string, unknown> }) => Promise<unknown>>(),
     findFirst: jest.fn<(args: unknown) => Promise<{ id: string } | null>>(),
     findUnique: jest.fn<(args: unknown) => Promise<{ userId: number } | null>>(),
@@ -41,7 +42,10 @@ describe('SongsService', () => {
     createMany: jest.fn<(args: unknown) => Promise<{ count: number }>>(),
   };
   const follows = { findMany: jest.fn<(args: unknown) => Promise<{ followingId: number }[]>>() };
-  const users = { findUnique: jest.fn<(args: unknown) => Promise<{ id: number } | null>>() };
+  const users = {
+    findUnique: jest.fn<(args: unknown) => Promise<{ id: number } | null>>(),
+    findUniqueOrThrow: jest.fn<(args: unknown) => Promise<{ premium: boolean }>>(),
+  };
   const s3 = {
     signUpload: jest.fn<S3Service['signUpload']>(),
     signedUrl: jest.fn<S3Service['signedUrl']>(),
@@ -83,6 +87,8 @@ describe('SongsService', () => {
     redis.del.mockResolvedValue(1);
     embeddings.store.mockResolvedValue();
     embeddings.nearest.mockResolvedValue([]);
+    users.findUniqueOrThrow.mockResolvedValue({ premium: false });
+    songs.count.mockResolvedValue(0);
     notifications.songPublished.mockResolvedValue();
   });
 
@@ -109,6 +115,7 @@ describe('SongsService', () => {
   });
 
   it('an image or video with a songId is saved on that song', async () => {
+    users.findUniqueOrThrow.mockResolvedValue({ premium: true });
     songs.findFirst.mockResolvedValue({ id: ID });
     const result = await service.upload(7, { songId: ID, contentType: 'video/mp4', size: MB });
     expect(songs.update).toHaveBeenCalledWith({
@@ -415,5 +422,40 @@ describe('SongsService', () => {
     songs.updateMany.mockResolvedValue({ count: 1 });
     notifications.songPublished.mockRejectedValue(new Error('db busy'));
     await expect(service.publish(7, ID)).resolves.toEqual({ message: 'Song published' });
+  });
+
+  it('a free account can have 5 songs: the 6th is refused before any upload url is made', async () => {
+    songs.count.mockResolvedValue(5);
+    await expect(
+      service.upload(7, { title: 'Sixth', contentType: 'audio/mpeg', size: MB }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(s3.signUpload).not.toHaveBeenCalled();
+    expect(songs.create).not.toHaveBeenCalled();
+  });
+
+  it('a free account at the limit can still add artwork to an existing song', async () => {
+    songs.count.mockResolvedValue(5);
+    songs.findFirst.mockResolvedValue({ id: ID });
+    const result = await service.upload(7, { songId: ID, contentType: 'image/png', size: MB });
+    expect(result.kind).toBe('image');
+  });
+
+  it('videos are Premium only', async () => {
+    await expect(
+      service.upload(7, { songId: ID, contentType: 'video/mp4', size: MB }),
+    ).rejects.toThrow('Videos are a Premium feature');
+    expect(s3.signUpload).not.toHaveBeenCalled();
+  });
+
+  it('Premium has no song limit', async () => {
+    users.findUniqueOrThrow.mockResolvedValue({ premium: true });
+    songs.count.mockResolvedValue(50);
+    const result = await service.upload(7, {
+      title: 'Number 51',
+      contentType: 'audio/mpeg',
+      size: MB,
+    });
+    expect(result.kind).toBe('music');
+    expect(songs.count).not.toHaveBeenCalled();
   });
 });

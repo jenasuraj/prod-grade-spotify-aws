@@ -12,6 +12,7 @@ import ProfilePage from './features/profile/ProfilePage';
 import UploadSongPage from './features/songs/UploadSongPage';
 import Layout from './layouts/Layout';
 import PanelLayout from './layouts/PanelLayout';
+import PremiumPage from './features/premium/PremiumPage';
 
 const routes: RouteObject[] = [
   {
@@ -33,6 +34,7 @@ const routes: RouteObject[] = [
           },
           { path: '/health', element: <HealthPage /> },
           { path: '/songs/new', element: <UploadSongPage /> },
+          { path: '/premium', element: <PremiumPage /> },
         ],
       },
       // The only public page: a profile, e.g. /suraj. Fixed paths above win over this one

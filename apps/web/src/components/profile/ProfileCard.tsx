@@ -1,4 +1,4 @@
-import { Camera, LoaderCircle } from 'lucide-react';
+import { Camera, Crown, LoaderCircle } from 'lucide-react';
 import type { ChangeEvent, ReactNode } from 'react';
 import type { ProfileResponse } from '../../types/profile';
 import { artworkFor, getInitials } from '../../utils/helpers';
@@ -24,7 +24,7 @@ export default function ProfileCard({
   uploading,
   children,
 }: ProfileCardProps) {
-  const { name, avatarUrl, profile } = data;
+  const { name, premium, avatarUrl, profile } = data;
   const displayName = profile?.displayName ?? name;
   const handleFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -34,7 +34,10 @@ export default function ProfileCard({
 
   return (
     <div className="flex flex-col items-center gap-8 text-center sm:flex-row sm:items-end sm:text-left">
-      <div className="group/avatar relative size-44 shrink-0 lg:size-56">
+      {/* Premium: a lime-to-gold ring with a soft glow around the picture */}
+      <div
+        className={`group/avatar relative size-44 shrink-0 rounded-full lg:size-56 ${premium ? 'bg-linear-to-br from-amber-300 via-lime-300 to-emerald-400 p-1.5 shadow-[0_0_70px_-12px] shadow-lime-300/60' : ''}`}
+      >
         {avatarUrl ? (
           <img
             src={avatarUrl}
@@ -71,10 +74,19 @@ export default function ProfileCard({
         )}
       </div>
       <div className="min-w-0">
-        <p className="text-[11px] font-semibold tracking-[0.22em] text-slate-400 uppercase">
-          Profile
-        </p>
-        <h1 className="mt-2 truncate font-display text-5xl font-semibold tracking-tight text-white sm:text-6xl xl:text-7xl">
+        <div className="flex items-center justify-center gap-3 sm:justify-start">
+          <p className="text-[11px] font-semibold tracking-[0.22em] text-slate-400 uppercase">
+            Profile
+          </p>
+          {premium && (
+            <span className="flex items-center gap-1 rounded-full bg-linear-to-r from-amber-300 to-lime-300 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-ink-950 uppercase shadow-lg shadow-lime-300/20">
+              <Crown className="size-3" /> Premium
+            </span>
+          )}
+        </div>
+        <h1
+          className={`mt-2 truncate pb-1 font-display text-5xl font-semibold tracking-tight sm:text-6xl xl:text-7xl ${premium ? 'bg-linear-to-r from-white via-lime-100 to-amber-200 bg-clip-text text-transparent' : 'text-white'}`}
+        >
           {displayName}
         </h1>
         <p className="mt-2 text-slate-400">@{name}</p>

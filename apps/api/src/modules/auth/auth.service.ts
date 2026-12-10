@@ -90,7 +90,7 @@ export class AuthService {
     if (!id) return { authenticated: false as const };
     const user = await this.prisma.user.findUnique({
       where: { id },
-      select: { id: true, name: true, email: true },
+      select: { id: true, name: true, email: true, premium: true },
     });
     if (!user) return { authenticated: false as const };
     return {
@@ -100,11 +100,11 @@ export class AuthService {
     };
   }
 
-  private async issueToken({ id, name, email }: User) {
+  private async issueToken({ id, name, email, premium }: User) {
     const token = await this.jwt.signAsync({ sub: String(id), email });
     const { exp } = this.jwt.decode<{ exp: number }>(token);
     return {
-      user: { id, name, email },
+      user: { id, name, email, premium },
       token,
       expiresAt: new Date(exp * 1000),
     };

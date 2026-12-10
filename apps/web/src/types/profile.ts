@@ -5,6 +5,7 @@ export interface ProfileFields {
 // GET /api/profile/:name. profile is null until the user edits it once
 export interface ProfileResponse {
   name: string;
+  premium: boolean;
   avatarUrl: string | null;
   profile: ProfileFields | null;
 }

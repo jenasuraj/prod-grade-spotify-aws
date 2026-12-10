@@ -102,4 +102,22 @@ describe('ProfileService follows', () => {
       }),
     );
   });
+
+  it('a profile says whether its owner has Premium, edited or not', async () => {
+    users.findUnique
+      .mockResolvedValueOnce({ name: 'riya', premium: true, profile: null })
+      .mockResolvedValueOnce({
+        name: 'amit',
+        premium: false,
+        profile: { id: 1, userId: 2, displayName: 'Amit', avatarKey: null },
+      });
+    expect(await service.getByName('riya')).toEqual({
+      name: 'riya',
+      premium: true,
+      avatarUrl: null,
+      profile: null,
+    });
+    expect(await service.getByName('amit')).toMatchObject({ name: 'amit', premium: false });
+    expect(redis.set).toHaveBeenCalledWith('profile:riya', expect.any(String), 'EX', 600);
+  });
 });

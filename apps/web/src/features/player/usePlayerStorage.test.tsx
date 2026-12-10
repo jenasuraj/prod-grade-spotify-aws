@@ -18,7 +18,7 @@ jest.mock('react-router', () => ({
 
 const signedIn: ValidateResponse = {
   authenticated: true,
-  user: { id: 1, name: 'suraj', email: 'suraj@example.com' },
+  user: { id: 1, name: 'suraj', email: 'suraj@example.com', premium: false },
   expiresAt: new Date(Date.now() + 60_000).toISOString(),
 };
 

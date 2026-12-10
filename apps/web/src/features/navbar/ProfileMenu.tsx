@@ -1,4 +1,4 @@
-import { CirclePlus, LogIn, LogOut, User } from 'lucide-react';
+import { CirclePlus, Crown, LogIn, LogOut, User } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAppDispatch, useAppSelector } from '../../store';
@@ -51,6 +51,9 @@ export default function ProfileMenu() {
               </Link>
               <Link role="menuitem" to="/songs/new" onClick={close} className={ITEM}>
                 <CirclePlus className="size-4" /> Upload song
+              </Link>
+              <Link role="menuitem" to="/premium" onClick={close} className={ITEM}>
+                <Crown className="size-4 text-lime-300" /> {user.premium ? 'Premium' : 'Go Premium'}
               </Link>
               <div className="my-1 border-t border-white/10" />
               <button role="menuitem" type="button" onClick={handleLogout} className={ITEM}>

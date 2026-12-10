@@ -1,4 +1,4 @@
-import { LoaderCircle, Pencil, Plus } from 'lucide-react';
+import { Crown, LoaderCircle, Pencil, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import FollowStats from '../../components/profile/FollowStats';
@@ -66,6 +66,13 @@ export default function ProfilePage() {
           aria-hidden="true"
           className="absolute inset-0 -z-10 bg-linear-to-b from-transparent via-ink-950/40 to-ink-950"
         />
+        {/* A warm lime-gold light behind Premium profiles */}
+        {data?.premium && (
+          <div
+            aria-hidden="true"
+            className="absolute -top-48 right-[-10%] -z-10 size-[42rem] rounded-full bg-linear-to-bl from-amber-300/25 via-lime-300/15 to-transparent blur-3xl"
+          />
+        )}
         <div className={`space-y-6 py-12 lg:py-16 ${GUTTER}`}>
           {loading && (
             <div role="status" aria-label="Loading" className="grid h-56 place-items-center">
@@ -94,6 +101,14 @@ export default function ProfilePage() {
                   >
                     <Plus className="size-4" /> New track
                   </Link>
+                  {!data.premium && (
+                    <Link
+                      to="/premium"
+                      className="flex items-center gap-2 rounded-full bg-linear-to-r from-amber-300 to-lime-300 px-5 py-2.5 text-sm font-bold text-ink-950 transition hover:brightness-110 active:scale-[0.98]"
+                    >
+                      <Crown className="size-4" /> Go Premium
+                    </Link>
+                  )}
                 </>
               )}
             </ProfileCard>

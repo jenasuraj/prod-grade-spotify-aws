@@ -1,6 +1,7 @@
 import { createSlice, isAnyOf, type PayloadAction } from '@reduxjs/toolkit';
 import type { User } from '../../types';
 import type { AuthSession, AuthStatus, RegisterResponse } from '../../types/auth';
+import { verifyPremiumPayment } from '../payments/paymentsThunks';
 import {
   loginUser,
   logoutUser,
@@ -66,6 +67,10 @@ const authSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      // The api turned Premium on along with recording the payment
+      .addCase(verifyPremiumPayment.fulfilled, (state) => {
+        if (state.user) state.user.premium = true;
+      })
       .addCase(registerUser.fulfilled, (state, { payload }) => {
         state.pending = payload;
       })

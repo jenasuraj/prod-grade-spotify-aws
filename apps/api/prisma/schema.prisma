@@ -14,6 +14,8 @@ model User {
   name          String         @unique // no spaces; also the public profile url: /<name>
   email         String         @unique
   password      String
+  // Unlocked by a successful payment; more benefits hang off this later
+  premium       Boolean        @default(false)
   profile       Profile?
   songs         Song[]
   likes         Like[]
@@ -23,6 +25,7 @@ model User {
   playlistLikes PlaylistLike[]
   notifications Notification[] @relation("received")
   notified      Notification[] @relation("caused")
+  payments      Payment[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
@@ -166,4 +169,26 @@ model Notification {
   @@index([userId, createdAt])
   @@index([songId])
   @@map("notifications")
+}
+
+enum PaymentStatus {
+  created // order made, the user hasn't paid yet (or closed the popup)
+  paid // signature verified
+}
+
+// One row per checkout attempt: who paid, how much, and Razorpay's ids to trace it in their dashboard
+model Payment {
+  id        Int           @id @default(autoincrement())
+  userId    Int
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount    Int // in paise: 9900 = ₹99
+  currency  String        @default("INR")
+  orderId   String        @unique // Razorpay order, made before the popup opens
+  paymentId String?       @unique // Razorpay payment, known once paid
+  status    PaymentStatus @default(created)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([userId])
+  @@map("payments")
 }

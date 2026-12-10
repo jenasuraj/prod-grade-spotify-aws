@@ -22,6 +22,9 @@ type Person = Prisma.UserGetPayload<{ select: typeof PERSON_SELECT }>;
 
 const SEARCH_LIMIT = 20;
 
+// Exported: a payment that turns Premium on clears it, so the profile shows it right away
+export const profileKey = (name: string) => `profile:${name}`;
+
 const followsKey = (name: string) => `profile:${name}:follows`;
 
 @Injectable()
@@ -37,7 +40,7 @@ export class ProfileService {
   // Public GET /profile/:name, cached for 10 min (less than the 1h signed avatar url).
   // Redis errors fall through to the db so the page still works if Redis is down
   async getByName(name: string) {
-    const key = `profile:${name}`;
+    const key = profileKey(name);
     const cached = await this.redis.get(key).catch(() => null);
     if (cached) return JSON.parse(cached) as Awaited<ReturnType<ProfileService['get']>>;
 
@@ -50,14 +53,16 @@ export class ProfileService {
   async get(where: Prisma.UserWhereUniqueInput) {
     const user = await this.prisma.user.findUnique({
       where,
-      select: { name: true, profile: true },
+      select: { name: true, premium: true, profile: true },
     });
     if (!user) throw new NotFoundException('Profile not found');
 
-    if (!user.profile) return { name: user.name, avatarUrl: null, profile: null };
+    if (!user.profile)
+      return { name: user.name, premium: user.premium, avatarUrl: null, profile: null };
     const { id: _id, userId: _userId, avatarKey, ...profile } = user.profile;
     return {
       name: user.name,
+      premium: user.premium,
       avatarUrl: avatarKey ? await this.s3.signedUrl(avatarKey) : null,
       profile,
     };
@@ -118,7 +123,7 @@ export class ProfileService {
   // After a write: read the new profile and drop the cached copy
   private async fresh(userId: number) {
     const data = await this.get({ id: userId });
-    await this.redis.del(`profile:${data.name}`).catch(() => null);
+    await this.redis.del(profileKey(data.name)).catch(() => null);
     return data;
   }
 

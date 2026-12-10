@@ -3,6 +3,9 @@ import { ZodError } from 'zod';
 
 export const APP_NAME = 'Spotify';
 
+// The api enforces this too; here it only shapes the upload page
+export const FREE_SONG_LIMIT = 5;
+
 // Side padding shared by the navbar and full-width pages, so their edges line up
 export const GUTTER = 'px-4 sm:px-6 lg:px-10 2xl:px-16';
 

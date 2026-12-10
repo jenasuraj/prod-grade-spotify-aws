@@ -1,4 +1,4 @@
-import { Archive, CircleArrowDown, House, Search, Users } from 'lucide-react';
+import { Archive, House, Search } from 'lucide-react';
 import { FaSpotify } from 'react-icons/fa';
 import type { ChangeEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -7,9 +7,6 @@ import { termChanged } from '../../store/search/searchSlice';
 import { GUTTER } from '../../utils/helpers';
 import NotificationBell from '../notifications/NotificationBell';
 import ProfileMenu from './ProfileMenu';
-
-const ICON_BUTTON =
-  'grid size-8 place-items-center text-zinc-400 transition-colors hover:text-white';
 
 // Persists across routes via Layout. Typing in search shows the results on the home page
 export default function Navbar() {
@@ -53,20 +50,7 @@ export default function Navbar() {
         </label>
       </div>
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-        <button
-          type="button"
-          className="hidden items-center gap-2 text-sm font-bold text-zinc-400 transition-colors hover:text-white lg:flex"
-        >
-          <CircleArrowDown className="size-5" /> Install App
-        </button>
         {authenticated && <NotificationBell />}
-        <button
-          type="button"
-          aria-label="Friend Activity"
-          className={`${ICON_BUTTON} hidden sm:grid`}
-        >
-          <Users className="size-5" />
-        </button>
         <ProfileMenu />
       </div>
     </header>

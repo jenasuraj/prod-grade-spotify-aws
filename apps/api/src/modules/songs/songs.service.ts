@@ -1,4 +1,10 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
@@ -35,6 +41,13 @@ const KEY_FIELD = { music: 'musicKey', image: 'imageKey', video: 'videoKey' } as
 const UNSUPPORTED =
   'Upload music (mp3, m4a, wav, flac, ogg), an image (jpg, png, webp) or a video (mp4, webm)';
 const SEARCH_LIMIT = 50;
+
+// Free accounts: up to this many songs and no videos. Premium lifts both
+export const FREE_SONG_LIMIT = 5;
+
+const SONG_LIMIT_REACHED = `Free accounts can have up to ${FREE_SONG_LIMIT} songs. Go Premium to upload more`;
+
+const VIDEO_IS_PREMIUM = 'Videos are a Premium feature';
 // When no title matches, this many songs closest in meaning (fewer if nothing is close)
 const SIMILAR_LIMIT = 3;
 
@@ -93,6 +106,8 @@ export class SongsService {
     const { label, maxSize } = FILE_RULES[kind];
     if (size > maxSize)
       throw new BadRequestException(`${label} must be at most ${maxSize / MB} MB`);
+    // Checked before the upload url is signed, so a free account never gets a url it can't use
+    await this.assertAllowed(userId, kind, !songId);
     const id = songId ?? randomUUID();
     const key = keyFor(userId, id, kind);
     const url = await this.s3.signUpload(key, contentType, size);
@@ -288,6 +303,18 @@ export class SongsService {
       sign(videoKey),
     ]);
     return { ...song, musicUrl, imageUrl, videoUrl };
+  }
+
+  private async assertAllowed(userId: number, kind: SongFile, newSong: boolean) {
+    const { premium } = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { premium: true },
+    });
+    if (premium) return;
+    if (kind === 'video') throw new ForbiddenException(VIDEO_IS_PREMIUM);
+    if (!newSong) return;
+    const songs = await this.prisma.song.count({ where: { userId } });
+    if (songs >= FREE_SONG_LIMIT) throw new ForbiddenException(SONG_LIMIT_REACHED);
   }
 
   // A song starts with its music; the image and video are added to it afterwards

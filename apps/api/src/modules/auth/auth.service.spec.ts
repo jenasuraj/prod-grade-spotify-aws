@@ -85,12 +85,13 @@ describe('AuthService', () => {
     users.create.mockResolvedValue({
       id: 1,
       ...pending,
+      premium: false,
       createdAt: new Date(),
       updatedAt: new Date(),
     });
     const result = await service.verifyOtp({ registrationId, code: '123456' });
     expect(users.create).toHaveBeenCalledWith({ data: pending });
-    expect(result.user).toEqual({ id: 1, name: 'Ada', email: dto.email });
+    expect(result.user).toEqual({ id: 1, name: 'Ada', email: dto.email, premium: false });
     expect(jwt.verify(result.token)).toMatchObject({
       sub: '1',
       email: dto.email,
