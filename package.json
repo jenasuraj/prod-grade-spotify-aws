@@ -2,6 +2,7 @@
   "name": "spotify",
   "version": "0.0.1",
   "private": true,
+   "//" : "The below line i.e workspaces, They tell npm that every folder inside apps with its own package.json is a separate project, or workspace. (packages/ is for shared code, but you don't have that folder yet.)",
   "workspaces": [
     "apps/*",
     "packages/*"
