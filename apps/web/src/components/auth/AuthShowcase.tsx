@@ -44,7 +44,7 @@ export default function AuthShowcase() {
           Your sound, out in the open.
         </p>
         <p className="mt-5 leading-relaxed text-slate-400">
-          Upload your tracks, follow the artists you rate and keep every song you love in one place.
+          Upload your track, follow the artists you rate and keep every song you love in one place.
         </p>
       </div>
     </aside>

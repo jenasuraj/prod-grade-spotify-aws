@@ -10,24 +10,25 @@ datasource db {
 }
 
 model User {
-  id            Int            @id @default(autoincrement())
-  name          String         @unique // no spaces; also the public profile url: /<name>
-  email         String         @unique
-  password      String
+  id             Int            @id @default(autoincrement())
+  name           String         @unique // no spaces; also the public profile url: /<name>
+  email          String         @unique
+  password       String
   // Unlocked by a successful payment; more benefits hang off this later
-  premium       Boolean        @default(false)
-  profile       Profile?
-  songs         Song[]
-  likes         Like[]
-  following     Follow[]       @relation("following")
-  followers     Follow[]       @relation("followers")
-  playlists     Playlist[]
-  playlistLikes PlaylistLike[]
-  notifications Notification[] @relation("received")
-  notified      Notification[] @relation("caused")
-  payments      Payment[]
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  premium        Boolean        @default(false)
+  profile        Profile?
+  songs          Song[]
+  likes          Like[]
+  following      Follow[]       @relation("following")
+  followers      Follow[]       @relation("followers")
+  playlists      Playlist[]
+  playlistLikes  PlaylistLike[]
+  notifications  Notification[] @relation("received")
+  notified       Notification[] @relation("caused")
+  payments       Payment[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  migrateDummies migrateDummy[]
 
   @@map("users")
 }
@@ -191,4 +192,11 @@ model Payment {
 
   @@index([userId])
   @@map("payments")
+}
+
+model migrateDummy {
+  id     Int    @id @default(autoincrement())
+  name   String
+  userId Int
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
